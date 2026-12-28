@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { ScriptureHighlight, scripturePluginKey, type ScriptureStorage } from "./scripture-extension";
 import { Toolbar, promptLink } from "./toolbar";
+import { PhotoImport } from "./photo-import";
 import { useAutosave, readDraft, type SaveState } from "./use-autosave";
 import { ScripturePanel } from "./scripture-panel";
 import { TopicsField } from "./topics-field";
@@ -418,7 +419,9 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
         <TopicsField noteId={note.id} all={topics} initial={noteTopics} autoKey={save.savedAt?.getTime() ?? 0} />
 
         <div className="sticky top-14 z-20 -mx-1 mt-4 border-b border-line bg-bg/95 px-1 backdrop-blur md:top-0">
-          <Toolbar editor={editor} />
+          <Toolbar editor={editor}>
+            <PhotoImport editor={editor} />
+          </Toolbar>
         </div>
         <div
           className="pt-5"

@@ -24,7 +24,7 @@ function applyLink(editor: Editor, url: string) {
   return true;
 }
 
-export function Toolbar({ editor }: { editor: Editor | null }) {
+export function Toolbar({ editor, children }: { editor: Editor | null; children?: React.ReactNode }) {
   const [link, setLink] = useState<string | null>(null);
   const [bad, setBad] = useState(false);
   useEffect(() => {
@@ -63,7 +63,8 @@ export function Toolbar({ editor }: { editor: Editor | null }) {
   ];
   return (
     <div>
-    <div role="toolbar" aria-label="Formatting" className="flex items-center gap-0.5 overflow-x-auto py-1.5 [scrollbar-width:none]">
+    <div className="flex items-center gap-1">
+    <div role="toolbar" aria-label="Formatting" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-1.5 [scrollbar-width:none]">
       {items.map((it, i) =>
         it === "sep" ? (
           <span key={i} className="mx-1 h-5 w-px shrink-0 bg-line" aria-hidden />
@@ -86,6 +87,8 @@ export function Toolbar({ editor }: { editor: Editor | null }) {
           </button>
         ),
       )}
+    </div>
+    {children}
     </div>
     {link !== null && (
       <form
