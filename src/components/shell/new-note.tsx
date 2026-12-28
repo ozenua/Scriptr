@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { BookOpen, ChevronDown, Mic2, Plus } from "lucide-react";
+import { BookOpen, ChevronDown, Mic2, Plus, AudioLines } from "lucide-react";
 import { createNote } from "@/app/actions/notes";
 import { cx } from "@/components/ui";
 import type { NoteType } from "@/lib/types";
@@ -47,6 +47,7 @@ export function NewNoteButton({ compact, className, seriesId }: { compact?: bool
         <div role="menu" className="absolute right-0 z-40 mt-2 w-60 overflow-hidden rounded-lg border border-line bg-surface p-1 shadow-xl md:left-0 md:right-auto">
           <MenuItem icon={<Mic2 className="size-4" />} title="Sermon note" desc="Notes from a message you heard" onClick={() => make("sermon")} />
           <MenuItem icon={<BookOpen className="size-4" />} title="Bible study" desc="Your own study session" onClick={() => make("study")} />
+          <MenuItem icon={<AudioLines className="size-4" />} title="Record a sermon" desc="Start a sermon note with a recording" onClick={() => start(() => createNote("sermon", { record: true }))} />
         </div>
       ) : null}
     </div>

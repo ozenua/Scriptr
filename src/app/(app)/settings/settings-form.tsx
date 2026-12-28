@@ -7,6 +7,8 @@ import { deleteAccount, signOut, updatePreferences, updateProfile } from "@/app/
 import { createClient } from "@/lib/supabase/client";
 import { ConfirmDialog } from "@/components/confirm";
 import { deleteAllInsights } from "@/app/actions/ai";
+import { audioUsage, deleteAllRecordings } from "@/app/actions/audio";
+import { PLAYBACK_RATES } from "@/lib/audio/config";
 import { Alert, Button, Field, Input, cx, inputClass } from "@/components/ui";
 import type { Preferences } from "@/lib/types";
 
@@ -22,6 +24,12 @@ export function SettingsForm({ fullName, email }: { fullName: string; email: str
   const [delBusy, startDel] = useTransition();
   const [aiDelOpen, setAiDelOpen] = useState(false);
   const [aiDelBusy, startAiDel] = useTransition();
+  const [usage, setUsage] = useState<{ bytes: number; recordings: number } | null>(null);
+  const [audioDelOpen, setAudioDelOpen] = useState(false);
+  const [audioDelBusy, startAudioDel] = useTransition();
+  useEffect(() => {
+    audioUsage().then(setUsage).catch(() => setUsage(null));
+  }, []);
 
   useEffect(() => {
     loadVersions().then((v) => {
@@ -127,6 +135,49 @@ export function SettingsForm({ fullName, email }: { fullName: string; email: str
                 setMsg({ tone: "error", text: "Couldn't delete AI insights. Try again.", section: "ai" });
               }
               setAiDelOpen(false);
+            })
+          }
+        />
+      </Section>
+
+      <Section title="Audio" status={status("audio")}>
+        <Field label="Playback speed" htmlFor="playback-rate" hint="Used when you play recordings. You can also change it on any recording.">
+          <select
+            id="playback-rate"
+            className={inputClass}
+            value={prefs.audio_preferences?.playbackRate ?? 1}
+            onChange={(e) => save({ audio_preferences: { ...prefs.audio_preferences, playbackRate: Number(e.target.value) } }, "audio")}
+          >
+            {PLAYBACK_RATES.map((r) => (
+              <option key={r} value={r}>{r}×</option>
+            ))}
+          </select>
+        </Field>
+        <p className="text-sm text-muted">
+          {usage
+            ? `${usage.recordings} ${usage.recordings === 1 ? "recording" : "recordings"} using ${(usage.bytes / 1024 / 1024).toFixed(1)} MB. Recordings are private to you.`
+            : "Recordings are private to you."}{" "}
+          Transcription uses Cloudflare Workers AI; the audio is sent there only when you choose Transcribe.
+        </p>
+        {usage && usage.recordings > 0 ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" onClick={() => setAudioDelOpen(true)}>Delete all recordings</Button>
+            <span className="text-xs text-muted">Deletes the audio and transcripts. Your notes stay, including text you added from transcripts.</span>
+          </div>
+        ) : null}
+        <ConfirmDialog
+          open={audioDelOpen}
+          title="Delete all recordings?"
+          body="Every recording and transcript will be permanently deleted. This can't be undone. Your notes aren't affected."
+          confirmLabel="Delete recordings"
+          busy={audioDelBusy}
+          onCancel={() => setAudioDelOpen(false)}
+          onConfirm={() =>
+            startAudioDel(async () => {
+              const r = await deleteAllRecordings();
+              setMsg(r.ok ? { tone: "ok", text: "Recordings deleted.", section: "audio" } : { tone: "error", text: r.error, section: "audio" });
+              setUsage(await audioUsage().catch(() => null));
+              setAudioDelOpen(false);
             })
           }
         />

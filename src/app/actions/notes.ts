@@ -5,9 +5,10 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
 import type { NoteType } from "@/lib/types";
 import { ensureRefs, getNoteScriptures } from "@/lib/notes/scan";
+import { deleteRecordingFiles } from "@/lib/audio/storage";
 import { parseRefKey, parseSingleRef, refKey } from "@/lib/scripture/parse";
 
-export async function createNote(type: NoteType, opts: { seriesId?: string; date?: string } = {}) {
+export async function createNote(type: NoteType, opts: { seriesId?: string; date?: string; record?: boolean } = {}) {
   const { supabase, user } = await requireUser();
   const { data: prefs } = await supabase.from("user_preferences").select("timezone").eq("user_id", user.id).maybeSingle();
   const today =
@@ -31,7 +32,7 @@ export async function createNote(type: NoteType, opts: { seriesId?: string; date
     .select("id")
     .single();
   if (error) throw new Error(error.message);
-  redirect(`/notes/${data.id}`);
+  redirect(`/notes/${data.id}${opts.record ? "?record=1" : ""}`);
 }
 
 export async function trashNote(id: string) {
@@ -50,6 +51,8 @@ export async function restoreNote(id: string) {
 
 export async function deleteNoteForever(id: string) {
   const { supabase } = await requireUser();
+  const { data: n } = await supabase.from("notes").select("id").eq("id", id).not("deleted_at", "is", null).maybeSingle();
+  if (n) await deleteRecordingFiles(supabase, { noteIds: [id] }); // audio files don't cascade with the row
   const { error } = await supabase.from("notes").delete().eq("id", id).not("deleted_at", "is", null);
   if (error) throw new Error(error.message);
   revalidatePath("/trash");
@@ -57,6 +60,8 @@ export async function deleteNoteForever(id: string) {
 
 export async function emptyTrash() {
   const { supabase } = await requireUser();
+  const { data: trashed } = await supabase.from("notes").select("id").not("deleted_at", "is", null);
+  await deleteRecordingFiles(supabase, { noteIds: (trashed ?? []).map((n) => n.id) });
   const { error } = await supabase.from("notes").delete().not("deleted_at", "is", null);
   if (error) throw new Error(error.message);
   revalidatePath("/trash");

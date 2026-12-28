@@ -17,8 +17,14 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: data ? noteTitle(data) : "Note" };
 }
 
-export default async function NotePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function NotePage({
+  params, searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ record?: string }>;
+}) {
   const { id } = await params;
+  const { record } = await searchParams;
   if (!UUID.test(id)) notFound();
   const { supabase } = await requireUser();
 
@@ -57,6 +63,7 @@ export default async function NotePage({ params }: { params: Promise<{ id: strin
       topics={(topicsRes.data ?? []) as Topic[]}
       noteTopics={noteTopics}
       series={seriesRes.data ?? []}
+      autoRecord={record === "1"}
     />
   );
 }

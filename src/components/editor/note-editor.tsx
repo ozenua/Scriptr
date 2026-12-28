@@ -21,6 +21,7 @@ import { useAutosave, readDraft, type SaveState } from "./use-autosave";
 import { ScripturePanel } from "./scripture-panel";
 import { TopicsField } from "./topics-field";
 import { NoteSummaryPanel } from "@/components/ai/insight-panel";
+import { AudioSection } from "@/components/audio/audio-section";
 import { PassagePopover } from "@/components/scripture/passage-popover";
 import { loadPassage, resolveBible } from "@/components/scripture/bible-client";
 import { ConfirmDialog } from "@/components/confirm";
@@ -53,9 +54,10 @@ interface Props {
   topics: Topic[];
   noteTopics: Topic[];
   series: Pick<Series, "id" | "title">[];
+  autoRecord?: boolean;
 }
 
-export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTopics, series: initialSeries }: Props) {
+export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTopics, series: initialSeries, autoRecord }: Props) {
   const router = useRouter();
   const { prefs } = usePrefs();
   const [title, setTitle] = useState(note.title);
@@ -421,6 +423,27 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
         onRows={setRows}
         onOpen={(key, anchor) => setOpen({ key, anchor })}
       />
+
+      <div className="mt-6">
+        <AudioSection
+          noteId={note.id}
+          autoOpen={autoRecord}
+          onScriptures={setRows}
+          onInsert={(text) => {
+            if (!editor) return;
+            // Appended as a new section at the end; the user's own notes are never replaced (PRD 12.5).
+            const paras = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+            editor
+              .chain()
+              .focus("end")
+              .insertContent([
+                { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Transcript" }] },
+                ...paras.map((p) => ({ type: "paragraph", content: [{ type: "text", text: p }] })),
+              ])
+              .run();
+          }}
+        />
+      </div>
 
       <div className="mt-6">
         <NoteSummaryPanel noteId={note.id} isSermon={isSermon} autoKey={save.savedAt?.getTime() ?? 0} />

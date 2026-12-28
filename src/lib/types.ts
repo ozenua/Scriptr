@@ -62,6 +62,7 @@ export interface Preferences {
   theme: "light" | "dark" | "system";
   editor_preferences: { fontSize?: "sm" | "md" | "lg"; lineSpacing?: "normal" | "relaxed" | "loose"; defaultNoteType?: NoteType };
   ai_preferences: { autoTopics?: boolean; autoSummaries?: boolean };
+  audio_preferences: { playbackRate?: number };
   timezone: string;
 }
 

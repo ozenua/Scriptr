@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
 import type { Preferences } from "@/lib/types";
+import { deleteRecordingFiles } from "@/lib/audio/storage";
 
 export async function updateProfile(fullName: string) {
   const { supabase, user } = await requireUser();
@@ -18,7 +19,7 @@ export async function updateProfile(fullName: string) {
 export async function updatePreferences(patch: Partial<Preferences>) {
   const { supabase, user } = await requireUser();
   const allowed: (keyof Preferences)[] = [
-    "default_bible_version", "scripture_display_mode", "scripture_popup", "theme", "editor_preferences", "ai_preferences", "timezone",
+    "default_bible_version", "scripture_display_mode", "scripture_popup", "theme", "editor_preferences", "ai_preferences", "audio_preferences", "timezone",
   ];
   const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k as keyof Preferences)));
   if (typeof clean.timezone === "string") {
@@ -45,6 +46,7 @@ export async function deleteAccount(confirmation: string) {
   if (confirmation.trim().toLowerCase() !== (user.email ?? "").toLowerCase()) {
     return { error: "Type your email address exactly to confirm." };
   }
+  await deleteRecordingFiles(supabase); // stored audio is removed before the account
   const { error } = await supabase.rpc("delete_own_account");
   if (error) return { error: error.message };
   await supabase.auth.signOut();
