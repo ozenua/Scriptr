@@ -1,6 +1,6 @@
 /**
  * Canonical Protestant canon (66 books) keyed by USFM code, which is also the
- * book id used by API.Bible passage ids (e.g. "JHN.3.16").
+ * book id used by the Free Use Bible API (e.g. /api/BSB/JHN/3.json).
  *
  * `names` are matched case-insensitively. Numbered books list their names
  * without the number; the number prefix ("1", "I", "First", "1st"...) is parsed

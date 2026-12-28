@@ -227,7 +227,7 @@ export function findScriptureRefs(text: string): ScriptureMatch[] {
   return out;
 }
 
-/** Canonical key, also a valid API.Bible passage id. */
+/** Canonical key, e.g. "JHN.3.16" or "ROM.8.1-ROM.8.4" (USFM book codes). */
 export function refKey(r: ScriptureRef): string {
   const { book: b, chapter: c, verse: v, endChapter: ec, endVerse: ev } = r;
   if (v === null) return ec === c ? `${b}.${c}` : `${b}.${c}-${b}.${ec}`;

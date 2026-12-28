@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import UnderlineExt from "@tiptap/extension-underline";
@@ -21,10 +21,10 @@ import { useAutosave, readDraft, type SaveState } from "./use-autosave";
 import { ScripturePanel } from "./scripture-panel";
 import { TopicsField } from "./topics-field";
 import { PassagePopover } from "@/components/scripture/passage-popover";
-import { loadPassage } from "@/components/scripture/bible-client";
+import { loadPassage, resolveBible } from "@/components/scripture/bible-client";
 import { ConfirmDialog } from "@/components/confirm";
 import { usePrefs } from "@/components/prefs";
-import { cx, inputClass } from "@/components/ui";
+import { Button, cx, inputClass } from "@/components/ui";
 import { trashNote, setNoteSeries } from "@/app/actions/notes";
 import { createSeries } from "@/app/actions/series";
 import { formatRef, parseRefKey, parseSingleRef, refKey } from "@/lib/scripture/parse";
@@ -58,6 +58,21 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
   const router = useRouter();
   const { prefs } = usePrefs();
   const [title, setTitle] = useState(note.title);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  // Grow the title box to fit its text: on load, while typing, and when the width changes.
+  useLayoutEffect(() => {
+    const t = titleRef.current;
+    if (!t) return;
+    const fit = () => {
+      t.style.height = "auto";
+      t.style.height = `${t.scrollHeight}px`;
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(t.parentElement ?? t);
+    return () => ro.disconnect();
+  }, [title]);
+  const [newSeries, setNewSeries] = useState<string | null>(null);
   const [meta, setMeta] = useState({
     minister_name: note.minister_name ?? "",
     location: note.location ?? "",
@@ -150,7 +165,8 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
     let live = true;
     for (const k of liveKeys.slice(0, 30)) {
       if (st.passages.has(k)) continue;
-      loadPassage(k, prefs.default_bible_version)
+      resolveBible(prefs.default_bible_version)
+        .then((id) => loadPassage(k, id))
         .then((p) => {
           if (!live) return;
           st.passages.set(k, p.text);
@@ -183,19 +199,24 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
 
   function changeSeries(v: string) {
     if (v === "__new") {
-      const t = window.prompt("Name of the new series");
-      if (!t?.trim()) return;
-      startSeries(async () => {
-        const s = await createSeries({ title: t });
-        setSeriesList((l) => [...l, s]);
-        setSeriesId(s.id);
-        await setNoteSeries(note.id, s.id);
-      });
+      setNewSeries("");
       return;
     }
     const id = v || null;
     setSeriesId(id);
     startSeries(() => setNoteSeries(note.id, id));
+  }
+
+  function createNewSeries() {
+    const t = newSeries?.trim();
+    if (!t) return;
+    setNewSeries(null);
+    startSeries(async () => {
+      const s = await createSeries({ title: t });
+      setSeriesList((l) => [...l, s]);
+      setSeriesId(s.id);
+      await setNoteSeries(note.id, s.id);
+    });
   }
 
   // Conflict resolution
@@ -292,17 +313,13 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
         <label htmlFor="note-title" className="sr-only">{isSermon ? "Sermon title" : "Study title"}</label>
         <textarea
           id="note-title"
+          ref={titleRef}
           rows={1}
           value={title}
           maxLength={300}
           onChange={(e) => {
             setTitle(e.target.value);
             save.setField("title", e.target.value);
-          }}
-          onInput={(e) => {
-            const t = e.currentTarget;
-            t.style.height = "auto";
-            t.style.height = `${t.scrollHeight}px`;
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -319,13 +336,33 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
           {isSermon ? (
             <>
               <MetaRow icon={<Layers className="size-4" />} label="Series" htmlFor="m-series">
-                <select id="m-series" value={seriesId ?? ""} onChange={(e) => changeSeries(e.target.value)} className={cx(inputClass, "h-8")}>
-                  <option value="">No series</option>
-                  {seriesList.map((s) => (
-                    <option key={s.id} value={s.id}>{s.title}</option>
-                  ))}
-                  <option value="__new">+ New series…</option>
-                </select>
+                {newSeries === null ? (
+                  <select id="m-series" value={seriesId ?? ""} onChange={(e) => changeSeries(e.target.value)} className={cx(inputClass, "h-8")}>
+                    <option value="">No series</option>
+                    {seriesList.map((s) => (
+                      <option key={s.id} value={s.id}>{s.title}</option>
+                    ))}
+                    <option value="__new">+ New series…</option>
+                  </select>
+                ) : (
+                  <div className="flex gap-1.5">
+                    <input
+                      id="m-series"
+                      autoFocus
+                      value={newSeries}
+                      maxLength={200}
+                      onChange={(e) => setNewSeries(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") { e.preventDefault(); createNewSeries(); }
+                        if (e.key === "Escape") setNewSeries(null);
+                      }}
+                      placeholder="New series name"
+                      className={cx(inputClass, "h-8 min-w-0 flex-1")}
+                    />
+                    <Button type="button" size="sm" variant="primary" disabled={!newSeries.trim()} onClick={createNewSeries}>Add</Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setNewSeries(null)} aria-label="Cancel new series">Cancel</Button>
+                  </div>
+                )}
               </MetaRow>
               <MetaRow icon={<User className="size-4" />} label="Ministering" htmlFor="m-minister">
                 <input id="m-minister" value={meta.minister_name} onChange={(e) => field("minister_name", e.target.value)} placeholder="Who preached?" className={cx(inputClass, "h-8")} />

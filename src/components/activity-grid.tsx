@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { DayActivity } from "@/lib/queries";
 import { cx } from "@/components/ui";
+import { ScrollEnd } from "@/components/scroll-end";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const HEAT = ["bg-[var(--heat-0)]", "bg-[var(--heat-1)]", "bg-[var(--heat-2)]", "bg-[var(--heat-3)]", "bg-[var(--heat-4)]"];
@@ -47,7 +48,7 @@ export function ActivityGrid({
   const gap = 3;
 
   return (
-    <div className="overflow-x-auto pb-1">
+    <ScrollEnd active={iso(new Date()) <= to} className="overflow-x-auto pb-1">
       <div className="inline-flex flex-col gap-1">
         <div className="flex pl-7 text-[10px] text-muted" style={{ gap }} aria-hidden>
           {weeks.map((w, i) => {
@@ -96,7 +97,7 @@ export function ActivityGrid({
           More
         </div>
       </div>
-    </div>
+    </ScrollEnd>
   );
 }
 

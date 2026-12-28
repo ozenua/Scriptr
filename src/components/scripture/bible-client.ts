@@ -22,6 +22,12 @@ export function loadVersions() {
   return versionsP;
 }
 
+/** The user's preferred translation if it's still offered, else the default. */
+export async function resolveBible(preferred: string | null | undefined) {
+  const v = await loadVersions();
+  return preferred && v.versions?.some((x) => x.id === preferred) ? preferred : v.defaultId || null;
+}
+
 const cache = new Map<string, Promise<PassageResult>>();
 export function loadPassage(ref: string, bible?: string | null): Promise<PassageResult> {
   const k = `${bible ?? ""}|${ref}`;

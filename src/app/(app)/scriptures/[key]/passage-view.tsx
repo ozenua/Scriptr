@@ -3,28 +3,27 @@
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { usePrefs } from "@/components/prefs";
-import { loadPassage, loadVersions, type PassageResult, type Version } from "@/components/scripture/bible-client";
+import { loadPassage, loadVersions, resolveBible, type PassageResult, type Version } from "@/components/scripture/bible-client";
 import { cx, inputClass } from "@/components/ui";
 
 export function PassageView({ refKey }: { refKey: string }) {
   const { prefs } = usePrefs();
-  const [bible, setBible] = useState(prefs.default_bible_version);
+  const [bible, setBible] = useState<string | null>(null);
   const [versions, setVersions] = useState<Version[]>([]);
   const [data, setData] = useState<PassageResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    loadVersions().then((v) => {
-      setVersions(v.versions ?? []);
-      setBible((b) => b ?? v.defaultId);
-    });
-  }, []);
+    loadVersions().then((v) => setVersions(v.versions ?? []));
+    resolveBible(prefs.default_bible_version).then((id) => setBible((b) => b ?? id ?? ""));
+  }, [prefs.default_bible_version]);
   useEffect(() => {
+    if (bible === null) return;
     let live = true;
     setData(null);
     setError(null);
-    loadPassage(refKey, bible).then((d) => live && setData(d)).catch((e: Error) => live && setError(e.message));
+    loadPassage(refKey, bible || null).then((d) => live && setData(d)).catch((e: Error) => live && setError(e.message));
     return () => { live = false; };
   }, [refKey, bible]);
 

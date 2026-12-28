@@ -72,8 +72,8 @@ export function SettingsForm({ fullName, email }: { fullName: string; email: str
       </Section>
 
       <Section title="Bible" status={status("bible")}>
-        <Field label="Default translation" htmlFor="bible" hint={versions.length ? "Only translations available under the current Bible licence are listed." : "Translations load when Bible lookups are configured and you're online."}>
-          <select id="bible" value={prefs.default_bible_version ?? defaultId} onChange={(e) => save({ default_bible_version: e.target.value }, "bible")} className={cx(inputClass, "h-10")} disabled={!versions.length}>
+        <Field label="Default translation" htmlFor="bible" hint={versions.length ? "Freely licensed translations from the Free Use Bible API. NIV, ESV and NKJV aren't available." : "Translations load when you're online."}>
+          <select id="bible" value={versions.some((v) => v.id === prefs.default_bible_version) ? prefs.default_bible_version! : defaultId} onChange={(e) => save({ default_bible_version: e.target.value }, "bible")} className={cx(inputClass, "h-10")} disabled={!versions.length}>
             {versions.map((v) => <option key={v.id} value={v.id}>{v.abbreviation} · {v.name}</option>)}
           </select>
         </Field>

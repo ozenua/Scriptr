@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Copy, ExternalLink, X } from "lucide-react";
 import { formatRef, parseRefKey } from "@/lib/scripture/parse";
 import { usePrefs } from "@/components/prefs";
-import { loadPassage, loadVersions, type PassageResult, type Version } from "./bible-client";
+import { loadPassage, loadVersions, resolveBible, type PassageResult, type Version } from "./bible-client";
 
 interface Props {
   refKey: string;
@@ -20,7 +20,7 @@ interface Props {
  */
 export function PassagePopover({ refKey, anchor, onClose, source }: Props) {
   const { prefs } = usePrefs();
-  const [bible, setBible] = useState<string | null>(prefs.default_bible_version);
+  const [bible, setBible] = useState<string | null>(null);
   const [versions, setVersions] = useState<Version[]>([]);
   const [data, setData] = useState<PassageResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,17 +30,16 @@ export function PassagePopover({ refKey, anchor, onClose, source }: Props) {
   const ref = parseRefKey(refKey);
 
   useEffect(() => {
-    loadVersions().then((v) => {
-      setVersions(v.versions ?? []);
-      setBible((b) => b ?? v.defaultId ?? null);
-    });
-  }, []);
+    loadVersions().then((v) => setVersions(v.versions ?? []));
+    resolveBible(prefs.default_bible_version).then((id) => setBible((b) => b ?? id ?? ""));
+  }, [prefs.default_bible_version]);
 
   useEffect(() => {
+    if (bible === null) return;
     let live = true;
     setData(null);
     setError(null);
-    loadPassage(refKey, bible)
+    loadPassage(refKey, bible || null)
       .then((d) => live && setData(d))
       .catch((e: Error) => live && setError(e.message));
     return () => {

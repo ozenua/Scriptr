@@ -4,23 +4,43 @@ import type { Editor } from "@tiptap/react";
 import {
   Bold, Heading1, Heading2, Heading3, Highlighter, Italic, Link2, List, ListChecks, ListOrdered, Quote, Redo2, Underline, Undo2,
 } from "lucide-react";
-import { cx } from "@/components/ui";
+import { useEffect, useState } from "react";
+import { Button, cx, inputClass } from "@/components/ui";
 
+/** Opens the inline link editor under the toolbar (window.prompt isn't available in every browser or installed app). */
 export function promptLink(editor: Editor) {
-  const prev = editor.getAttributes("link").href as string | undefined;
-  const url = window.prompt("Link URL (leave empty to remove)", prev ?? "https://");
-  if (url === null) return;
-  if (!url.trim() || url.trim() === "https://") {
+  window.dispatchEvent(new CustomEvent("scriptr:link", { detail: editor.getAttributes("link").href ?? "" }));
+}
+
+function applyLink(editor: Editor, url: string) {
+  const v = url.trim();
+  if (!v || v === "https://") {
     editor.chain().focus().extendMarkRange("link").unsetLink().run();
-    return;
+    return true;
   }
-  const href = /^[a-z]+:/i.test(url) ? url.trim() : `https://${url.trim()}`;
-  if (!/^(https?:|mailto:)/i.test(href)) return;
+  const href = /^[a-z]+:/i.test(v) ? v : `https://${v}`;
+  if (!/^(https?:|mailto:)/i.test(href)) return false;
   editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
+  return true;
 }
 
 export function Toolbar({ editor }: { editor: Editor | null }) {
+  const [link, setLink] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
+  useEffect(() => {
+    const open = (e: Event) => {
+      setBad(false);
+      setLink(((e as CustomEvent<string>).detail as string) || "https://");
+    };
+    window.addEventListener("scriptr:link", open);
+    return () => window.removeEventListener("scriptr:link", open);
+  }, []);
   if (!editor) return <div className="h-11" />;
+  const submitLink = () => {
+    if (link === null) return;
+    if (applyLink(editor, link)) setLink(null);
+    else setBad(true);
+  };
   const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
   const items: ({ icon: typeof Bold; label: string; key?: string; active?: boolean; run: () => void; disabled?: boolean } | "sep")[] = [
     { icon: Bold, label: "Bold", key: `${mod}B`, active: editor.isActive("bold"), run: () => editor.chain().focus().toggleBold().run() },
@@ -42,6 +62,7 @@ export function Toolbar({ editor }: { editor: Editor | null }) {
     { icon: Redo2, label: "Redo", key: `${mod}Shift+Z`, run: () => editor.chain().focus().redo().run(), disabled: !editor.can().redo() },
   ];
   return (
+    <div>
     <div role="toolbar" aria-label="Formatting" className="flex items-center gap-0.5 overflow-x-auto py-1.5 [scrollbar-width:none]">
       {items.map((it, i) =>
         it === "sep" ? (
@@ -65,6 +86,31 @@ export function Toolbar({ editor }: { editor: Editor | null }) {
           </button>
         ),
       )}
+    </div>
+    {link !== null && (
+      <form
+        onSubmit={(e) => { e.preventDefault(); submitLink(); }}
+        className="flex flex-wrap items-center gap-2 border-t border-line py-2"
+      >
+        <label htmlFor="link-url" className="sr-only">Link URL</label>
+        <input
+          id="link-url"
+          autoFocus
+          value={link}
+          onChange={(e) => { setLink(e.target.value); setBad(false); }}
+          onKeyDown={(e) => { if (e.key === "Escape") { setLink(null); editor.commands.focus(); } }}
+          placeholder="https://"
+          aria-invalid={bad || undefined}
+          className={cx(inputClass, "h-8 min-w-0 flex-1")}
+        />
+        <Button type="submit" size="sm" variant="primary">Apply</Button>
+        {editor.isActive("link") && (
+          <Button type="button" size="sm" variant="ghost" onClick={() => { applyLink(editor, ""); setLink(null); }}>Remove</Button>
+        )}
+        <Button type="button" size="sm" variant="ghost" onClick={() => { setLink(null); editor.commands.focus(); }}>Cancel</Button>
+        {bad && <p className="w-full text-xs text-danger">Use a web address (https://…) or an email link (mailto:…).</p>}
+      </form>
+    )}
     </div>
   );
 }

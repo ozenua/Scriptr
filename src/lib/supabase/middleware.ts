@@ -1,23 +1,24 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { SUPABASE_KEY, SUPABASE_URL } from "./env";
 
 const PUBLIC = ["/login", "/signup", "/forgot-password", "/auth", "/check-email"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
   const path0 = request.nextUrl.pathname;
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+  if (!SUPABASE_URL || !SUPABASE_KEY) {
     // Not configured yet: public pages still render; everything else explains why.
     const isPublic = path0 === "/" || PUBLIC.some((p) => path0 === p || path0.startsWith(p + "/"));
     if (isPublic || path0.startsWith("/api/")) return response;
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.search = "?error=" + encodeURIComponent("Supabase isn't configured. Add your project URL and anon key to .env.local.");
+    url.search = "?error=" + encodeURIComponent("Supabase isn't configured. Add your project URL and publishable key to .env.local.");
     return NextResponse.redirect(url);
   }
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    SUPABASE_URL,
+    SUPABASE_KEY,
     {
       cookies: {
         getAll: () => request.cookies.getAll(),
