@@ -1,7 +1,10 @@
-import { ALL_NAME_TOKENS, BOOK_BY_ID, BOOK_LOOKUP, MAX_VERSE } from "./books";
+import { ALL_NAME_TOKENS, BOOK_BY_ID, BOOK_LOOKUP, MAX_VERSE, STRICT_NAMES } from "./books";
 
 /**
- * A normalised scripture reference.
+ * A normalised scripture reference. People write the same verse many ways,
+ * and all of these parse to Romans 3:23: "Romans 3:23", "Rom 3:23", "Rom. 3.23",
+ * "Romans 3vs23", "Rom 3v23", "Rom 3 vs. 23", "Romans 3 verse 23",
+ * "Romans ch 3 vs 23", "Romans chapter 3, verse 23", "ROMANS 3:23".
  *  - John 3:16        -> { chapter: 3, verse: 16, endChapter: 3, endVerse: 16 }
  *  - Romans 8:1-4     -> { chapter: 8, verse: 1,  endChapter: 8, endVerse: 4 }
  *  - Psalm 23         -> { chapter: 23, verse: null, endChapter: 23, endVerse: null }
@@ -28,12 +31,15 @@ export interface ScriptureMatch {
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const NAME_PATTERN = ALL_NAME_TOKENS.map((n) => escape(n).replace(/ /g, "\\s+")).join("|");
 
+// "ch 3", "chp. 3", "chapter 3" before the chapter number.
+const CHAPTER_WORD_SRC = "(?:chapters?|chapt|chap|chp|ch)\\.?";
+
 // Roman / word prefixes need whitespace after them so "Isa" isn't read as "I Sa".
 const MATCHER_SOURCE =
   "(?<![\\p{L}\\p{N}])" +
   "(?:(1st|2nd|3rd|first|second|third|iii|ii|i)\\s+|([123])\\s*)?" +
   `(${NAME_PATTERN})` +
-  "\\.?(?=\\s*\\d)";
+  `\\.?(?=\\s*(?:${CHAPTER_WORD_SRC}\\s*)?\\d)`;
 
 const PREFIX_NUM: Record<string, number> = {
   "1": 1, "2": 2, "3": 3,
@@ -42,9 +48,13 @@ const PREFIX_NUM: Record<string, number> = {
   "1st": 1, "2nd": 2, "3rd": 3,
 };
 
-const DASH = /^\s*[-\u2010-\u2015]\s*/; // hyphen, en dash, em dash, etc.
-const VERSE_SEP = /^\s*:\s*|^\.(?=\d)/; // "3:16", "3 : 16", UK style "3.16"
-const LIST_SEP = /^\s*([,;])\s*/;
+const CHAPTER_WORD = new RegExp(`^\\s*${CHAPTER_WORD_SRC}\\s*(?=\\d)`, "i");
+// Hyphen, en dash, em dash, etc., or a written range ("1 to 4", "1 through 4").
+const DASH = /^\s*[-\u2010-\u2015]\s*|^\s+(?:to|through|thru)\s+(?=\d)/i;
+// "3:16", "3 : 16", UK style "3.16", and verse markers: "3v16", "3vs16",
+// "3 vs. 16", "3 vv 16-18", "3 verse 16", "3, verses 16".
+const VERSE_SEP = /^\s*:\s*|^\.(?=\d)|^\s*,?\s*(?:verses?|vers|vss?|vvs?|v)\.?\s*(?=\d)/i;
+const LIST_SEP = /^\s*([,;&])\s*|^\s+(and)\s+(?=\d)/i;
 
 class Cursor {
   constructor(public s: string, public pos: number) {}
@@ -109,8 +119,16 @@ export function findScriptureRefs(text: string): ScriptureMatch[] {
     }
     const book = BOOK_BY_ID[bookId];
     const singleChapter = book.chapters === 1;
+    // Abbreviations that double as words ("Is", "Am") must be capitalised and have a verse.
+    const strict = STRICT_NAMES.has(name);
+    const capitalised = nameRaw[0] !== nameRaw[0].toLowerCase();
+    if (strict && !capitalised) {
+      re.lastIndex = m.index + 1;
+      continue;
+    }
 
     const c = new Cursor(text, m.index + m[0].length);
+    c.eat(CHAPTER_WORD);
     const chapter = c.int();
     if (chapter === null) {
       re.lastIndex = m.index + 1;
@@ -139,8 +157,7 @@ export function findScriptureRefs(text: string): ScriptureMatch[] {
     } else {
       // Chapter-only references need a capitalised book token to avoid prose
       // like "my job 3 days".
-      const nameChar = nameRaw[0];
-      if (nameChar !== nameChar.toUpperCase()) {
+      if (!capitalised || strict) {
         re.lastIndex = m.index + 1;
         continue;
       }
@@ -194,7 +211,7 @@ export function findScriptureRefs(text: string): ScriptureMatch[] {
           break;
         }
         next = { book: bookId, chapter: x, verse: v, endChapter: x, endVerse: v };
-      } else if (sep[1] === "," && last.verse !== null) {
+      } else if (sep[1] !== ";" && last.verse !== null) {
         next = { book: bookId, chapter: last.endChapter, verse: x, endChapter: last.endChapter, endVerse: x };
       } else if (singleChapter) {
         next = { book: bookId, chapter: 1, verse: x, endChapter: 1, endVerse: x };

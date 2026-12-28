@@ -148,3 +148,49 @@ describe("helpers", () => {
     expect(parseSingleRef("hello")).toBeNull();
   });
 });
+
+describe("different writing styles", () => {
+  const keys = (t: string) => findScriptureRefs(t).map((m) => refKey(m.ref));
+
+  it.each([
+    "Romans 3:23", "Rom 3:23", "Rom. 3:23", "Rom3:23", "Romans 3.23", "Romans 3 : 23", "ROMANS 3:23", "romans 3:23",
+    "Romans 3vs23", "Romans 3 vs 23", "Romans 3vs.23", "Rom 3v23", "Rom 3 v 23", "Rom 3v.23", "Romans 3 vss 23",
+    "Romans 3 verse 23", "Romans 3, verse 23", "Romans ch 3 vs 23", "Romans ch. 3 v 23", "Romans chp 3 vs 23",
+    "Romans chap 3 verse 23", "Romans chapter 3 verse 23", "Romans Chapter 3, Verse 23", "Rm 3:23", "Ro 3:23",
+  ])("%s → Romans 3:23", (t) => {
+    expect(keys(t)).toEqual(["ROM.3.23"]);
+    expect(findScriptureRefs(t)[0].text).toBe(t);
+  });
+
+  it("reads ranges written with verse markers or words", () => {
+    expect(keys("Romans 3 vv 23-24")).toEqual(["ROM.3.23-ROM.3.24"]);
+    expect(keys("Romans 3vs23-25")).toEqual(["ROM.3.23-ROM.3.25"]);
+    expect(keys("Romans 3v23-4v1")).toEqual(["ROM.3.23-ROM.4.1"]);
+    expect(keys("Romans 8:1 to 4")).toEqual(["ROM.8.1-ROM.8.4"]);
+    expect(keys("Genesis 1 through 3")).toEqual(["GEN.1-GEN.3"]);
+  });
+
+  it("reads lists joined with commas, & and 'and'", () => {
+    expect(keys("Romans 3vs23 and 6vs23")).toEqual(["ROM.3.23", "ROM.6.23"]);
+    expect(keys("Romans 8:28 and 31")).toEqual(["ROM.8.28", "ROM.8.31"]);
+    expect(keys("Psalm 23 & 24")).toEqual(["PSA.23", "PSA.24"]);
+    expect(keys("Romans 8:28 and 1 Cor 13:4")).toEqual(["ROM.8.28", "1CO.13.4"]);
+  });
+
+  it.each([
+    ["Philip 4:13", "PHP.4.13"], ["Phl 4:13", "PHP.4.13"], ["Php 4vs13", "PHP.4.13"], ["Jam 1:5", "JAS.1.5"],
+    ["Ac 2:38", "ACT.2.38"], ["Phlm 6", "PHM.1.6"], ["Jon 2:2", "JON.2.2"], ["Is 53:5", "ISA.53.5"],
+    ["Am 3:3", "AMO.3.3"], ["Mar 11:24", "MRK.11.24"], ["1st Cor 13vs4", "1CO.13.4"], ["1 Jo 4:8", "1JN.4.8"],
+    ["Psm 23:1", "PSA.23.1"], ["Lu 1:37", "LUK.1.37"], ["Re 21:4", "REV.21.4"], ["Hb 11:1", "HEB.11.1"],
+  ])("knows the abbreviation %s", (t, key) => {
+    expect(keys(t)).toEqual([key]);
+  });
+
+  it.each([
+    "The service is 3:30 today.", "It is 10:30 now", "I am 2 hours late", "We met Jon 2 days ago", "Jon 3 people came",
+    "mar 3:15 meeting", "Act 2 of the play starts at 8", "re 2:30 call", "Team A vs 23 others", "I have 3 v 2 kids",
+    "We sang verse 2 twice", "chapter 3 was long", "Mr 3:30 left", "Score was 3 vs 2", "we left at 5 and 6 others came",
+  ])("leaves prose alone: %s", (t) => {
+    expect(keys(t)).toEqual([]);
+  });
+});
