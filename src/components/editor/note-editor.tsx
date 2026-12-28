@@ -13,7 +13,7 @@ import TaskItem from "@tiptap/extension-task-item";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Extension } from "@tiptap/core";
 import {
-  AlertTriangle, BookOpen, CalendarDays, Check, CloudOff, Layers, Loader2, MapPin, Mic2, MoreHorizontal, Trash2, User,
+  AlertTriangle, BookOpen, CalendarDays, Check, CloudOff, Layers, Loader2, MapPin, Mic2, MoreHorizontal, Trash2, User, Users,
 } from "lucide-react";
 import { ScriptureHighlight, scripturePluginKey, type ScriptureStorage } from "./scripture-extension";
 import { Toolbar, promptLink } from "./toolbar";
@@ -28,6 +28,7 @@ import { ConfirmDialog } from "@/components/confirm";
 import { usePrefs } from "@/components/prefs";
 import { Button, cx, inputClass } from "@/components/ui";
 import { trashNote, setNoteSeries } from "@/app/actions/notes";
+import { ShareNoteDialog } from "@/components/community/share-note";
 import { createSeries } from "@/app/actions/series";
 import { formatRef, parseRefKey, parseSingleRef, refKey } from "@/lib/scripture/parse";
 import { NOTE_TYPE_LABEL, noteTitle, type Note, type NoteScripture, type Series, type Topic, type TiptapDoc } from "@/lib/types";
@@ -91,6 +92,7 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
   const [open, setOpen] = useState<{ key: string; anchor: DOMRect | null } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [deleting, startDelete] = useTransition();
   const [, startSeries] = useTransition();
   const [copyLink, setCopyLink] = useState<string | null>(null);
@@ -276,7 +278,17 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
               <MoreHorizontal className="size-4" />
             </button>
             {menu ? (
-              <div role="menu" className="absolute right-0 z-30 mt-1 w-44 rounded-lg border border-line bg-surface p-1 shadow-lg">
+              <div role="menu" className="absolute right-0 z-30 mt-1 w-52 rounded-lg border border-line bg-surface p-1 shadow-lg">
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(false);
+                    setSharing(true);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-surface-2"
+                >
+                  <Users className="size-4" /> Share with a group
+                </button>
                 <button
                   role="menuitem"
                   onClick={() => {
@@ -451,6 +463,7 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
 
       {open ? <PassagePopover refKey={open.key} anchor={open.anchor} onClose={() => setOpen(null)} source={sourceForPopover} /> : null}
 
+      <ShareNoteDialog noteId={note.id} open={sharing} onClose={() => setSharing(false)} />
       <ConfirmDialog
         open={confirmDelete}
         title="Move this note to trash?"

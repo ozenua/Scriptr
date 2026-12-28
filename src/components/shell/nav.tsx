@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookMarked, CalendarDays, Home, Layers, NotebookPen, Search, Settings, Tags } from "lucide-react";
+import { BookMarked, CalendarDays, Flame, Home, Layers, NotebookPen, Search, Settings, Tags, Users } from "lucide-react";
 import { cx } from "@/components/ui";
 import { NewNoteButton } from "./new-note";
 
 export const NAV = [
   { href: "/home", label: "Home", icon: Home },
+  { href: "/progress", label: "Progress", icon: Flame },
+  { href: "/community", label: "Community", icon: Users },
   { href: "/notes", label: "My Notes", icon: NotebookPen },
   { href: "/series", label: "Series", icon: Layers },
   { href: "/topics", label: "Topics", icon: Tags },
@@ -16,7 +18,8 @@ export const NAV = [
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
-const MOBILE = ["/home", "/notes", "/series", "/scriptures", "/timeline"];
+// Series, topics and timeline are a tap away from Home on small screens.
+const MOBILE = ["/home", "/notes", "/scriptures", "/progress", "/community"];
 
 const active = (path: string, href: string) => path === href || path.startsWith(href + "/");
 

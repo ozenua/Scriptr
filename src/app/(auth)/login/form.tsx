@@ -57,7 +57,7 @@ export function LoginForm() {
         {busy ? "Logging in…" : "Log in"}
       </Button>
       <p className="text-center text-sm text-muted">
-        New here? <Link href="/signup" className="text-accent hover:underline">Create an account</Link>
+        New here? <Link href={params.get("next")?.startsWith("/") ? `/signup?next=${encodeURIComponent(params.get("next")!)}` : "/signup"} className="text-accent hover:underline">Create an account</Link>
       </p>
     </form>
   );

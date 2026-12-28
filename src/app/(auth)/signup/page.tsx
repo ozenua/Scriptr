@@ -21,12 +21,15 @@ export default function SignupPage() {
     if (password.length < 8) return setError("Use at least 8 characters for your password.");
     setBusy(true);
     setError(null);
+    // Keep where they were headed (e.g. a friend's invite link) through sign-up and email confirmation.
+    const raw = new URLSearchParams(location.search).get("next");
+    const next = raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/home";
     const { data, error } = await createClient().auth.signUp({
       email,
       password,
       options: {
         data: { full_name: fullName, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
-        emailRedirectTo: `${location.origin}/auth/confirm?next=/home`,
+        emailRedirectTo: `${location.origin}/auth/confirm?next=${encodeURIComponent(next)}`,
       },
     });
     setBusy(false);
@@ -34,7 +37,7 @@ export default function SignupPage() {
     // Supabase returns a user with no identities when the email is already registered.
     if (data.user && data.user.identities?.length === 0) return setError("An account with this email already exists. Try logging in.");
     if (data.session) {
-      router.replace("/home");
+      router.replace(next);
       router.refresh();
     } else router.replace(`/check-email?email=${encodeURIComponent(email)}`);
   }

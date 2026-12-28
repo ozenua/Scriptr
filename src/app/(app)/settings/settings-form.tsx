@@ -9,10 +9,12 @@ import { ConfirmDialog } from "@/components/confirm";
 import { deleteAllInsights } from "@/app/actions/ai";
 import { audioUsage, deleteAllRecordings } from "@/app/actions/audio";
 import { PLAYBACK_RATES } from "@/lib/audio/config";
+import { updateProgressSettings } from "@/app/actions/progress";
+import { normalizeProgressPrefs } from "@/lib/progress/prefs";
 import { Alert, Button, Field, Input, cx, inputClass } from "@/components/ui";
 import type { Preferences } from "@/lib/types";
 
-export function SettingsForm({ fullName, email }: { fullName: string; email: string }) {
+export function SettingsForm({ fullName, email, contact }: { fullName: string; email: string; contact?: React.ReactNode }) {
   const { prefs, setPrefs } = usePrefs();
   const [versions, setVersions] = useState<Version[]>([]);
   const [defaultId, setDefaultId] = useState("");
@@ -46,6 +48,15 @@ export function SettingsForm({ fullName, email }: { fullName: string; email: str
       setTimeout(() => setMsg((m) => (m?.section === section ? null : m)), 2000);
     });
   };
+  const pp = normalizeProgressPrefs(prefs.progress_preferences);
+  const saveProgress = (patch: { weeklyGoal?: number; weekStart?: 0 | 1 }) => {
+    setPrefs({ progress_preferences: { ...prefs.progress_preferences, ...patch } });
+    start(async () => {
+      const r = await updateProgressSettings(patch);
+      setMsg("error" in r && r.error ? { tone: "error", text: r.error, section: "progress" } : { tone: "ok", text: "Saved", section: "progress" });
+      setTimeout(() => setMsg((m) => (m?.section === "progress" ? null : m)), 2000);
+    });
+  };
   const ep = prefs.editor_preferences;
   const ai = prefs.ai_preferences;
   const timezones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [prefs.timezone];
@@ -72,6 +83,8 @@ export function SettingsForm({ fullName, email }: { fullName: string; email: str
         <EmailForm email={email} />
         <PasswordForm />
       </Section>
+
+      {contact}
 
       <Section title="Appearance" status={status("appearance")}>
         <Segmented
@@ -139,6 +152,27 @@ export function SettingsForm({ fullName, email }: { fullName: string; email: str
           }
         />
       </Section>
+
+      <div id="progress" className="scroll-mt-20">
+        <Section title="Progress" status={status("progress")}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Weekly goal" htmlFor="weekly-goal" hint="How many days a week you'd like to study. Writing or editing a note counts.">
+              <select id="weekly-goal" className={inputClass} value={pp.weeklyGoal} onChange={(e) => saveProgress({ weeklyGoal: Number(e.target.value) })}>
+                {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                  <option key={n} value={n}>{n === 7 ? "Every day" : `${n} ${n === 1 ? "day" : "days"} a week`}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Weeks start on" htmlFor="week-start">
+              <select id="week-start" className={inputClass} value={pp.weekStart} onChange={(e) => saveProgress({ weekStart: e.target.value === "0" ? 0 : 1 })}>
+                <option value={1}>Monday</option>
+                <option value={0}>Sunday</option>
+              </select>
+            </Field>
+          </div>
+          <p className="text-sm text-muted">Your streak and badges come from the days you write or edit notes. Deleting a note never takes them away.</p>
+        </Section>
+      </div>
 
       <Section title="Audio" status={status("audio")}>
         <Field label="Playback speed" htmlFor="playback-rate" hint="Used when you play recordings. You can also change it on any recording.">

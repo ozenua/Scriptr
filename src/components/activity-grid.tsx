@@ -12,8 +12,8 @@ const level = (n: number) => (n === 0 ? 0 : n === 1 ? 1 : n <= 2 ? 2 : n <= 4 ? 
 export type ActivityFilter = "all" | "sermon" | "study";
 
 /**
- * Calendar heat map. It shows that study happened, not how "good" it was:
- * there are no streaks or scores (PRD 11.1).
+ * Calendar heat map. It shows that study happened, not how "good" it was.
+ * Streaks, weekly goals and badges live on the Progress page.
  */
 export function ActivityGrid({
   from,

@@ -11,6 +11,10 @@ import { EmptyState } from "@/components/ui";
 import { plural } from "@/lib/format";
 import { noteTitle } from "@/lib/types";
 import type { TopicSuggestions } from "@/lib/ai/schema";
+import { loadProgress } from "@/lib/progress/load";
+import { earnedBadges } from "@/lib/progress/compute";
+import { ProgressSummary } from "@/components/progress/progress-ui";
+import { NewBadges } from "@/components/progress/new-badges";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -31,7 +35,7 @@ export default async function Home() {
   from.setUTCDate(from.getUTCDate() - 7 * 20);
   const fromIso = from.toISOString().slice(0, 10);
 
-  const [recent, seriesRes, scriptRes, activity, topicsRes, studyTopicsRes, aiRes] = await Promise.all([
+  const [recent, seriesRes, scriptRes, activity, topicsRes, studyTopicsRes, aiRes, prog] = await Promise.all([
     noteCards(supabase, { limit: 6 }),
     supabase.from("series").select("id, title, description, last_accessed_at, updated_at, notes(count)").order("last_accessed_at", { ascending: false, nullsFirst: false }).order("updated_at", { ascending: false }).limit(3),
     supabase.from("scripture_library").select("ref_key, note_count, last_referenced").order("last_referenced", { ascending: false }).limit(10),
@@ -39,6 +43,7 @@ export default async function Home() {
     supabase.from("topics").select("name"),
     supabase.from("notes").select("study_topic").eq("note_type", "study").is("deleted_at", null).not("study_topic", "is", null).order("updated_at", { ascending: false }).limit(30),
     supabase.from("ai_insights").select("target_id, content").eq("scope", "note_topics").eq("status", "ready").order("finished_at", { ascending: false }).limit(12),
+    loadProgress(supabase, user.id),
   ]);
 
   const firstName = (profile?.full_name ?? "").split(" ")[0];
@@ -83,6 +88,13 @@ export default async function Home() {
         </div>
         <div className="w-44 max-md:hidden"><NewNoteButton /></div>
       </section>
+
+      {prog ? (
+        <section aria-label="Your progress" className="space-y-3">
+          <NewBadges badges={prog.fresh} showLink />
+          <ProgressSummary p={prog.progress} goal={prog.prefs.weeklyGoal} earned={earnedBadges(prog.progress.badges).length} />
+        </section>
+      ) : null}
 
       <section aria-labelledby="recent">
         <SectionHead id="recent" title="Recent notes" href="/notes" />

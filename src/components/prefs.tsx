@@ -28,5 +28,6 @@ export const DEFAULT_PREFS: Preferences = {
   editor_preferences: { fontSize: "md", lineSpacing: "relaxed", defaultNoteType: "sermon" },
   ai_preferences: { autoTopics: true, autoSummaries: false },
   audio_preferences: { playbackRate: 1 },
+  progress_preferences: { weeklyGoal: 3, weekStart: 1, seenBadges: [] },
   timezone: "UTC",
 };
