@@ -20,6 +20,7 @@ import { Toolbar, promptLink } from "./toolbar";
 import { useAutosave, readDraft, type SaveState } from "./use-autosave";
 import { ScripturePanel } from "./scripture-panel";
 import { TopicsField } from "./topics-field";
+import { NoteSummaryPanel } from "@/components/ai/insight-panel";
 import { PassagePopover } from "@/components/scripture/passage-popover";
 import { loadPassage, resolveBible } from "@/components/scripture/bible-client";
 import { ConfirmDialog } from "@/components/confirm";
@@ -400,7 +401,7 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
           )}
         </div>
 
-        <TopicsField noteId={note.id} all={topics} initial={noteTopics} />
+        <TopicsField noteId={note.id} all={topics} initial={noteTopics} autoKey={save.savedAt?.getTime() ?? 0} />
 
         <div className="sticky top-14 z-20 -mx-1 mt-4 border-b border-line bg-bg/95 px-1 backdrop-blur md:top-0">
           <Toolbar editor={editor} />
@@ -420,6 +421,10 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
         onRows={setRows}
         onOpen={(key, anchor) => setOpen({ key, anchor })}
       />
+
+      <div className="mt-6">
+        <NoteSummaryPanel noteId={note.id} isSermon={isSermon} autoKey={save.savedAt?.getTime() ?? 0} />
+      </div>
 
       {open ? <PassagePopover refKey={open.key} anchor={open.anchor} onClose={() => setOpen(null)} source={sourceForPopover} /> : null}
 

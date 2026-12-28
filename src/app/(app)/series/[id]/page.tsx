@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Sparkles } from "lucide-react";
 import { requireUser } from "@/lib/supabase/server";
 import { noteCards, scripturesForNotes, topicsForNotes } from "@/lib/queries";
 import { touchSeries } from "@/app/actions/series";
@@ -10,6 +9,8 @@ import { formatDate, plural } from "@/lib/format";
 import type { Series } from "@/lib/types";
 import { SeriesManager } from "./manager";
 import Link from "next/link";
+import { noteTitle } from "@/lib/types";
+import { SeriesSummaryPanel } from "@/components/ai/insight-panel";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -83,12 +84,9 @@ export default async function SeriesDetail({ params }: { params: Promise<{ id: s
         </section>
       </div>
 
-      <section className="rounded-xl border border-dashed border-line-strong p-5">
-        <h2 className="flex items-center gap-2 font-serif text-xl"><Sparkles className="size-4 text-accent" aria-hidden /> Series overview &amp; key teachings</h2>
-        <p className="mt-2 text-sm text-muted">
-          An AI overview drawn only from these sermons, with each point linked to its source sermon, is part of the next milestone.
-        </p>
-      </section>
+      {sermons.length ? (
+        <SeriesSummaryPanel seriesId={series.id} titles={Object.fromEntries(sermons.map((n) => [n.id, noteTitle(n)]))} />
+      ) : null}
 
       {related.length ? (
         <section>

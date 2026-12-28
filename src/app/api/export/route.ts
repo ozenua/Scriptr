@@ -7,7 +7,7 @@ export async function GET() {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  const tables = ["profiles", "user_preferences", "notes", "series", "topics", "note_topics", "scripture_references", "note_scriptures", "activity_logs"];
+  const tables = ["profiles", "user_preferences", "notes", "series", "topics", "note_topics", "scripture_references", "note_scriptures", "activity_logs", "ai_insights"];
   const out: Record<string, unknown> = { exported_at: new Date().toISOString() };
   for (const t of tables) {
     const { data } = await supabase.from(t).select("*");

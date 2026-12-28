@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, BookMarked, Layers, NotebookPen } from "lucide-react";
+import { ArrowRight, BookMarked, Layers, NotebookPen, Sparkles } from "lucide-react";
 import { requireUser } from "@/lib/supabase/server";
 import { activityForRange, localToday, noteCards } from "@/lib/queries";
 import { NoteGrid } from "@/components/note-card";
@@ -9,6 +9,8 @@ import { ActivityGrid } from "@/components/activity-grid";
 import { ScriptureChip } from "@/components/scripture/scripture-chip";
 import { EmptyState } from "@/components/ui";
 import { plural } from "@/lib/format";
+import { noteTitle } from "@/lib/types";
+import type { TopicSuggestions } from "@/lib/ai/schema";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -29,13 +31,14 @@ export default async function Home() {
   from.setUTCDate(from.getUTCDate() - 7 * 20);
   const fromIso = from.toISOString().slice(0, 10);
 
-  const [recent, seriesRes, scriptRes, activity, topicsRes, studyTopicsRes] = await Promise.all([
+  const [recent, seriesRes, scriptRes, activity, topicsRes, studyTopicsRes, aiRes] = await Promise.all([
     noteCards(supabase, { limit: 6 }),
     supabase.from("series").select("id, title, description, last_accessed_at, updated_at, notes(count)").order("last_accessed_at", { ascending: false, nullsFirst: false }).order("updated_at", { ascending: false }).limit(3),
     supabase.from("scripture_library").select("ref_key, note_count, last_referenced").order("last_referenced", { ascending: false }).limit(10),
     activityForRange(supabase, fromIso, today),
     supabase.from("topics").select("name"),
     supabase.from("notes").select("study_topic").eq("note_type", "study").is("deleted_at", null).not("study_topic", "is", null).order("updated_at", { ascending: false }).limit(30),
+    supabase.from("ai_insights").select("target_id, content").eq("scope", "note_topics").eq("status", "ready").order("finished_at", { ascending: false }).limit(12),
   ]);
 
   const firstName = (profile?.full_name ?? "").split(" ")[0];
@@ -44,6 +47,16 @@ export default async function Home() {
     ...new Set((studyTopicsRes.data ?? []).map((n) => n.study_topic?.trim()).filter((t): t is string => !!t && !known.has(t.toLowerCase()))),
   ].slice(0, 6);
   const total = [...activity.values()].reduce((s, d) => s + d.total, 0);
+
+  // AI topic suggestions waiting on recent notes (accepted or dismissed on the note itself).
+  const pending = (aiRes.data ?? []).flatMap((r) =>
+    ((r.content as TopicSuggestions | null)?.topics ?? []).map((t) => ({ noteId: r.target_id as string, name: t.name, reason: t.reason })),
+  );
+  const pendingNotes = pending.length
+    ? (await supabase.from("notes").select("id, title, note_type").in("id", [...new Set(pending.map((p) => p.noteId))]).is("deleted_at", null)).data ?? []
+    : [];
+  const noteName = new Map(pendingNotes.map((n) => [n.id, noteTitle(n)]));
+  const aiSuggestions = pending.filter((p) => noteName.has(p.noteId)).slice(0, 8);
 
   if (!recent.length) {
     return (
@@ -117,10 +130,22 @@ export default async function Home() {
         </div>
       </section>
 
-      {suggestions.length ? (
+      {suggestions.length || aiSuggestions.length ? (
         <section aria-labelledby="sug-h">
-          <SectionHead id="sug-h" title="Suggested topics" meta="From your study themes" />
+          <SectionHead id="sug-h" title="Suggested topics" meta={aiSuggestions.length ? "Waiting on your recent notes" : "From your study themes"} />
           <div className="flex flex-wrap gap-2">
+            {aiSuggestions.map((s) => (
+              <Link
+                key={`${s.noteId}-${s.name}`}
+                href={`/notes/${s.noteId}`}
+                title={s.reason}
+                className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-dashed border-line-strong px-3 py-1 text-sm text-ink-2 hover:border-accent hover:text-accent"
+              >
+                <Sparkles className="size-3.5 shrink-0 text-accent" aria-hidden />
+                <span className="shrink-0">{s.name}</span>
+                <span className="truncate text-xs text-muted">· {noteName.get(s.noteId)}</span>
+              </Link>
+            ))}
             {suggestions.map((s) => (
               <Link key={s} href={`/topics?new=${encodeURIComponent(s)}`} className="rounded-full border border-dashed border-line-strong px-3 py-1 text-sm text-ink-2 hover:border-accent hover:text-accent">
                 + {s}

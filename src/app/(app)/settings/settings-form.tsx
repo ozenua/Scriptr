@@ -6,6 +6,7 @@ import { loadVersions, type Version } from "@/components/scripture/bible-client"
 import { deleteAccount, signOut, updatePreferences, updateProfile } from "@/app/actions/settings";
 import { createClient } from "@/lib/supabase/client";
 import { ConfirmDialog } from "@/components/confirm";
+import { deleteAllInsights } from "@/app/actions/ai";
 import { Alert, Button, Field, Input, cx, inputClass } from "@/components/ui";
 import type { Preferences } from "@/lib/types";
 
@@ -19,6 +20,8 @@ export function SettingsForm({ fullName, email }: { fullName: string; email: str
   const [delText, setDelText] = useState("");
   const [delErr, setDelErr] = useState<string | null>(null);
   const [delBusy, startDel] = useTransition();
+  const [aiDelOpen, setAiDelOpen] = useState(false);
+  const [aiDelBusy, startAiDel] = useTransition();
 
   useEffect(() => {
     loadVersions().then((v) => {
@@ -98,9 +101,35 @@ export function SettingsForm({ fullName, email }: { fullName: string; email: str
       </Section>
 
       <Section title="AI assistance" status={status("ai")}>
-        <p className="text-sm text-muted">AI features arrive in the next release. Your choices here are saved now and respected then. AI output is always stored separately from your notes.</p>
-        <Toggle label="Suggest topics for new notes" checked={ai.autoTopics ?? true} onChange={(c) => save({ ai_preferences: { ...ai, autoTopics: c } }, "ai")} />
-        <Toggle label="Generate sermon summaries automatically" checked={ai.autoSummaries ?? false} onChange={(c) => save({ ai_preferences: { ...ai, autoSummaries: c } }, "ai")} />
+        <p className="text-sm text-muted">
+          Summaries and topic suggestions are made by Claude from your own notes. They&apos;re stored separately and never change your notes.
+          When something runs automatically, the note&apos;s text is sent to Anthropic to generate it. You can always generate by hand instead.
+        </p>
+        <Toggle label="Suggest topics automatically while I write" checked={ai.autoTopics ?? true} onChange={(c) => save({ ai_preferences: { ...ai, autoTopics: c } }, "ai")} />
+        <Toggle label="Summarise notes automatically while I write" checked={ai.autoSummaries ?? false} onChange={(c) => save({ ai_preferences: { ...ai, autoSummaries: c } }, "ai")} />
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <Button type="button" onClick={() => setAiDelOpen(true)}>Delete all AI insights</Button>
+          <span className="text-xs text-muted">Removes every summary and suggestion. Your notes and topics stay.</span>
+        </div>
+        <ConfirmDialog
+          open={aiDelOpen}
+          title="Delete all AI insights?"
+          body="Every AI summary and topic suggestion will be deleted. Your notes, series and topics aren't affected, and you can generate new insights at any time."
+          confirmLabel="Delete insights"
+          busy={aiDelBusy}
+          onCancel={() => setAiDelOpen(false)}
+          onConfirm={() =>
+            startAiDel(async () => {
+              try {
+                await deleteAllInsights();
+                setMsg({ tone: "ok", text: "AI insights deleted.", section: "ai" });
+              } catch {
+                setMsg({ tone: "error", text: "Couldn't delete AI insights. Try again.", section: "ai" });
+              }
+              setAiDelOpen(false);
+            })
+          }
+        />
       </Section>
 
       <Section title="Privacy & data">

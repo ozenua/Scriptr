@@ -18,12 +18,12 @@ export async function findOrCreateTopic(name: string) {
   return data;
 }
 
-export async function addTopicToNote(noteId: string, name: string) {
+export async function addTopicToNote(noteId: string, name: string, source: "manual" | "ai" = "manual") {
   const { supabase, user } = await requireUser();
   const topic = await findOrCreateTopic(name);
   await supabase
     .from("note_topics")
-    .upsert({ user_id: user.id, note_id: noteId, topic_id: topic.id, source_type: "manual" }, { onConflict: "note_id,topic_id" });
+    .upsert({ user_id: user.id, note_id: noteId, topic_id: topic.id, source_type: source }, { onConflict: "note_id,topic_id" });
   revalidatePath("/topics");
   return topic;
 }

@@ -1,13 +1,14 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Sparkles } from "lucide-react";
 import { requireUser } from "@/lib/supabase/server";
 import { noteCards, scripturesForNotes, topicsForNotes } from "@/lib/queries";
 import { NoteGrid } from "@/components/note-card";
 import { ScriptureChip } from "@/components/scripture/scripture-chip";
 import { plural } from "@/lib/format";
 import { TopicManager } from "./manager";
+import { TopicSummaryPanel } from "@/components/ai/insight-panel";
+import { noteTitle } from "@/lib/types";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -49,10 +50,9 @@ export default async function TopicDetail({ params }: { params: Promise<{ id: st
         <TopicManager topic={topic} others={others ?? []} />
       </header>
 
-      <section className="rounded-xl border border-dashed border-line-strong p-5">
-        <h2 className="flex items-center gap-2 font-serif text-xl"><Sparkles className="size-4 text-accent" aria-hidden /> What your notes say about {topic.name}</h2>
-        <p className="mt-2 text-sm text-muted">A summary across these notes, with every point traced to its source note, is part of the next milestone.</p>
-      </section>
+      {notes.length ? (
+        <TopicSummaryPanel topicId={topic.id} topicName={topic.name} titles={Object.fromEntries(notes.map((n) => [n.id, noteTitle(n)]))} />
+      ) : null}
 
       <Group title="Sermons" notes={sermons} empty="No sermons with this topic yet." />
       <Group title="Bible studies" notes={studies} empty="No Bible studies with this topic yet." />
