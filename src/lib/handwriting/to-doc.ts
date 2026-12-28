@@ -14,7 +14,7 @@ export function textToNodes(text: string): TiptapDoc[] {
     list = null;
   };
 
-  for (const raw of text.replace(/\r\n?/g, "\n").split("\n")) {
+  for (const raw of joinWrapped(text)) {
     const line = raw.trimEnd();
     const t = line.trim();
     // Blank lines separate paragraphs; they don't end a list (models often space list items out).
@@ -50,5 +50,22 @@ function inline(t: string): TiptapDoc[] {
     last = m.index + m[0].length;
   }
   if (last < t.length) out.push({ type: "text", text: t.slice(last) });
+  return out;
+}
+
+/**
+ * Lines broken at the edge of the page: a line that starts with a small letter
+ * continues the line before it (a paragraph or list item), unless that line ended
+ * a sentence or the list/heading syntax says otherwise.
+ */
+export function joinWrapped(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.replace(/\r\n?/g, "\n").split("\n")) {
+    const t = raw.trim();
+    const prev = out[out.length - 1];
+    const continues = /^[a-z(]/.test(t) && prev && prev.trim() && !/^#/.test(prev.trim()) && !/[.!?:]["”’)]?$/.test(prev.trim());
+    if (continues) out[out.length - 1] = `${prev.trimEnd()} ${t}`;
+    else out.push(raw);
+  }
   return out;
 }

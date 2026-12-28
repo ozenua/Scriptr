@@ -11,9 +11,9 @@ const PROMPT = `You are transcribing photos of someone's handwritten sermon or B
 
 Write out exactly what is written, in reading order. The photos are pages of the same notes, in order.
 - Keep their words, spelling of names, abbreviations and Scripture references as written (e.g. "Rom 3vs23", "Jn 3:16"). Do not expand, correct, summarise or add anything.
+- Keep capital letters as written (e.g. "DAY 1", "KABOD").
 - Keep the structure using only this format:
-  "# " for a title or heading, "- " for bullet points, "1. " for numbered points, "> " for a quoted verse, a blank line between paragraphs.
-  Wrap words that are underlined, boxed or circled in **double asterisks**.
+  "# " for a title or heading, "- " for bullet points (including lines that start with an arrow or a dot), "1. " for numbered points, "> " for a quoted verse, a blank line between paragraphs.
 - Join lines that are one sentence broken by the page edge.
 - Put [?] where a word can't be read. Skip crossed-out text, doodles and page numbers.
 - If a photo has no writing, write nothing for it.
