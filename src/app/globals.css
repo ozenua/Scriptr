@@ -1,26 +1,187 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Paper & ink. Scripture chips are the one warm accent. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #f8f5ef;
+  --surface: #fffdf9;
+  --surface-2: #f1ece3;
+  --ink: #1f1b16;
+  --ink-2: #4a433a;
+  --muted: #776e62;
+  --line: #e4ddd1;
+  --line-strong: #d3cabb;
+  --accent: #7c2d2d;
+  --accent-ink: #fffaf5;
+  --accent-soft: #f3e4e0;
+  --scripture: #8a5a14;
+  --scripture-bg: #f6ebd5;
+  --scripture-line: #e8d3a8;
+  --ok: #3f6b3a;
+  --warn: #9a6200;
+  --danger: #a3302a;
+  --heat-0: #ebe5da;
+  --heat-1: #e9cfa0;
+  --heat-2: #d9a75a;
+  --heat-3: #b9782a;
+  --heat-4: #8a5a14;
+}
+
+.dark {
+  --bg: #14120f;
+  --surface: #1c1915;
+  --surface-2: #25211b;
+  --ink: #ede6da;
+  --ink-2: #cfc6b8;
+  --muted: #9c9283;
+  --line: #2f2a23;
+  --line-strong: #40392f;
+  --accent: #e0907f;
+  --accent-ink: #1a1210;
+  --accent-soft: #3a2420;
+  --scripture: #f0c77e;
+  --scripture-bg: #3a2d17;
+  --scripture-line: #5a4522;
+  --ok: #8fc283;
+  --warn: #e5b45c;
+  --danger: #f08a80;
+  --heat-0: #24201a;
+  --heat-1: #4a3a1e;
+  --heat-2: #7a5a24;
+  --heat-3: #b78535;
+  --heat-4: #f0c77e;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-scripture: var(--scripture);
+  --color-scripture-bg: var(--scripture-bg);
+  --color-scripture-line: var(--scripture-line);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-text-size-adjust: 100%;
 }
-
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:where(a, button, input, select, textarea, summary, label, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: var(--scripture-bg);
+}
+
+/* ---------- Editor ---------- */
+.note-editor {
+  font-family: var(--font-serif);
+  color: var(--ink);
+  font-size: var(--editor-size, 1.125rem);
+  line-height: var(--editor-leading, 1.75);
+  outline: none;
+  min-height: 50vh;
+}
+.note-editor > * + * {
+  margin-top: 0.75em;
+}
+.note-editor h1,
+.note-editor h2,
+.note-editor h3 {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  margin-top: 1.4em;
+}
+.note-editor h1 { font-size: 1.6em; }
+.note-editor h2 { font-size: 1.3em; }
+.note-editor h3 { font-size: 1.1em; }
+.note-editor ul { list-style: disc; padding-left: 1.4em; }
+.note-editor ol { list-style: decimal; padding-left: 1.4em; }
+.note-editor li > p { margin: 0; }
+.note-editor li + li { margin-top: 0.25em; }
+.note-editor blockquote {
+  border-left: 3px solid var(--line-strong);
+  padding-left: 1em;
+  color: var(--ink-2);
+  font-style: italic;
+}
+.note-editor mark {
+  background: #fbe7a1;
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.dark .note-editor mark { background: #5b4a12; }
+.note-editor a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.note-editor ul[data-type="taskList"] { list-style: none; padding-left: 0.2em; }
+.note-editor ul[data-type="taskList"] li { display: flex; gap: 0.6em; align-items: flex-start; }
+.note-editor ul[data-type="taskList"] li > label { margin-top: 0.35em; user-select: none; }
+.note-editor ul[data-type="taskList"] li > label input { accent-color: var(--accent); width: 1rem; height: 1rem; }
+.note-editor ul[data-type="taskList"] li[data-checked="true"] > div { color: var(--muted); text-decoration: line-through; }
+.note-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Detected scripture references: decorations only, the text is untouched. */
+.scripture-ref {
+  color: var(--scripture);
+  background: var(--scripture-bg);
+  border-bottom: 1px solid var(--scripture-line);
+  border-radius: 3px;
+  padding: 0 2px;
+  cursor: pointer;
+  transition: background 120ms;
+}
+.scripture-ref:hover { background: var(--scripture-line); }
+.scripture-ref.is-removed { background: none; border-bottom: 1px dashed var(--line-strong); color: inherit; }
+.scripture-preview {
+  font-family: var(--font-sans);
+  font-size: 0.8em;
+  color: var(--muted);
+  font-style: italic;
+  margin-left: 0.35em;
+  user-select: none;
+}
+.scripture-full {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: 0.92em;
+  color: var(--ink-2);
+  border-left: 2px solid var(--scripture-line);
+  padding: 0.25em 0 0.25em 0.9em;
+  margin: 0.4em 0 0.4em;
+  white-space: pre-wrap;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }

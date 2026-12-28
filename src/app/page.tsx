@@ -1,103 +1,75 @@
-import Image from "next/image";
+import Link from "next/link";
+import { BookOpen, CalendarDays, Layers, Search } from "lucide-react";
 
-export default function Home() {
+export default function Landing() {
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col px-5 sm:px-8">
+      <header className="flex items-center justify-between py-6">
+        <Logo />
+        <nav className="flex items-center gap-2 text-sm">
+          <Link href="/login" className="rounded-md px-3 py-2 text-ink-2 hover:bg-surface-2">Log in</Link>
+          <Link href="/signup" className="rounded-md bg-accent px-3 py-2 font-medium text-accent-ink hover:opacity-90">Start your journal</Link>
+        </nav>
+      </header>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+      <section className="grid flex-1 items-center gap-12 py-12 md:grid-cols-[1.1fr_1fr]">
+        <div>
+          <h1 className="font-serif text-4xl leading-[1.1] tracking-tight sm:text-5xl">
+            Everything you learn,<br />easy to find again.
+          </h1>
+          <p className="mt-5 max-w-md text-lg text-ink-2">
+            Take sermon and Bible study notes. Scriptr spots every reference as you write, files teachings into series and
+            topics, and keeps a quiet record of your study over time.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/signup" className="rounded-md bg-accent px-5 py-3 font-medium text-accent-ink hover:opacity-90">Create a free account</Link>
+            <Link href="/login" className="rounded-md border border-line-strong px-5 py-3 font-medium hover:bg-surface-2">I already have one</Link>
+          </div>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+
+        <div aria-hidden className="rounded-xl border border-line bg-surface p-6 shadow-[0_1px_0_var(--line),0_20px_40px_-24px_rgba(60,40,20,0.35)]">
+          <p className="text-xs font-medium tracking-wide text-muted uppercase">Sermon · Sun 21 Dec</p>
+          <p className="mt-1 font-serif text-2xl">The Walk of Faith</p>
+          <p className="mt-1 text-sm text-muted">Faith series · Pastor Ade</p>
+          <div className="mt-5 space-y-3 font-serif text-[1.05rem] leading-relaxed text-ink-2">
+            <p>
+              Faith is the substance of things hoped for (<span className="scripture-ref">Hebrews 11:1</span>). Abraham went
+              out not knowing where he was going.
+            </p>
+            <p>
+              We walk by faith, not by sight, <span className="scripture-ref">2 Corinthians 5:7</span>. Compare with{" "}
+              <span className="scripture-ref">Romans 4:18–21</span>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid gap-6 border-t border-line py-12 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          [BookOpen, "Scripture aware", "References become links to the passage, in your preferred translation."],
+          [Layers, "Series & topics", "Group sermons into series and gather teachings by topic."],
+          [CalendarDays, "Study timeline", "A calm calendar of the days you studied. No streaks or scores."],
+          [Search, "Find it again", "Search titles, notes, ministers and passages in one place."],
+        ].map(([Icon, title, body]) => {
+          const I = Icon as typeof BookOpen;
+          return (
+            <div key={title as string}>
+              <I className="size-5 text-accent" aria-hidden />
+              <h2 className="mt-3 font-medium">{title as string}</h2>
+              <p className="mt-1 text-sm text-muted">{body as string}</p>
+            </div>
+          );
+        })}
+      </section>
+    </main>
+  );
+}
+
+function Logo() {
+  return (
+    <span className="flex items-center gap-2 font-serif text-xl font-semibold tracking-tight">
+      <span className="grid size-7 place-items-center rounded-md bg-accent text-accent-ink text-sm">S</span>
+      Scriptr
+    </span>
   );
 }

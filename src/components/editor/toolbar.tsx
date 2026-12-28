@@ -1,0 +1,70 @@
+"use client";
+
+import type { Editor } from "@tiptap/react";
+import {
+  Bold, Heading1, Heading2, Heading3, Highlighter, Italic, Link2, List, ListChecks, ListOrdered, Quote, Redo2, Underline, Undo2,
+} from "lucide-react";
+import { cx } from "@/components/ui";
+
+export function promptLink(editor: Editor) {
+  const prev = editor.getAttributes("link").href as string | undefined;
+  const url = window.prompt("Link URL (leave empty to remove)", prev ?? "https://");
+  if (url === null) return;
+  if (!url.trim() || url.trim() === "https://") {
+    editor.chain().focus().extendMarkRange("link").unsetLink().run();
+    return;
+  }
+  const href = /^[a-z]+:/i.test(url) ? url.trim() : `https://${url.trim()}`;
+  if (!/^(https?:|mailto:)/i.test(href)) return;
+  editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
+}
+
+export function Toolbar({ editor }: { editor: Editor | null }) {
+  if (!editor) return <div className="h-11" />;
+  const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
+  const items: ({ icon: typeof Bold; label: string; key?: string; active?: boolean; run: () => void; disabled?: boolean } | "sep")[] = [
+    { icon: Bold, label: "Bold", key: `${mod}B`, active: editor.isActive("bold"), run: () => editor.chain().focus().toggleBold().run() },
+    { icon: Italic, label: "Italic", key: `${mod}I`, active: editor.isActive("italic"), run: () => editor.chain().focus().toggleItalic().run() },
+    { icon: Underline, label: "Underline", key: `${mod}U`, active: editor.isActive("underline"), run: () => editor.chain().focus().toggleUnderline().run() },
+    { icon: Highlighter, label: "Highlight", key: `${mod}Shift+H`, active: editor.isActive("highlight"), run: () => editor.chain().focus().toggleHighlight().run() },
+    "sep",
+    { icon: Heading1, label: "Heading 1", key: `${mod}Alt+1`, active: editor.isActive("heading", { level: 1 }), run: () => editor.chain().focus().toggleHeading({ level: 1 }).run() },
+    { icon: Heading2, label: "Heading 2", key: `${mod}Alt+2`, active: editor.isActive("heading", { level: 2 }), run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
+    { icon: Heading3, label: "Heading 3", key: `${mod}Alt+3`, active: editor.isActive("heading", { level: 3 }), run: () => editor.chain().focus().toggleHeading({ level: 3 }).run() },
+    "sep",
+    { icon: List, label: "Bulleted list", key: `${mod}Shift+8`, active: editor.isActive("bulletList"), run: () => editor.chain().focus().toggleBulletList().run() },
+    { icon: ListOrdered, label: "Numbered list", key: `${mod}Shift+7`, active: editor.isActive("orderedList"), run: () => editor.chain().focus().toggleOrderedList().run() },
+    { icon: ListChecks, label: "Checklist", key: `${mod}Shift+9`, active: editor.isActive("taskList"), run: () => editor.chain().focus().toggleTaskList().run() },
+    { icon: Quote, label: "Quote", key: `${mod}Shift+B`, active: editor.isActive("blockquote"), run: () => editor.chain().focus().toggleBlockquote().run() },
+    { icon: Link2, label: "Link", key: `${mod}K`, active: editor.isActive("link"), run: () => promptLink(editor) },
+    "sep",
+    { icon: Undo2, label: "Undo", key: `${mod}Z`, run: () => editor.chain().focus().undo().run(), disabled: !editor.can().undo() },
+    { icon: Redo2, label: "Redo", key: `${mod}Shift+Z`, run: () => editor.chain().focus().redo().run(), disabled: !editor.can().redo() },
+  ];
+  return (
+    <div role="toolbar" aria-label="Formatting" className="flex items-center gap-0.5 overflow-x-auto py-1.5 [scrollbar-width:none]">
+      {items.map((it, i) =>
+        it === "sep" ? (
+          <span key={i} className="mx-1 h-5 w-px shrink-0 bg-line" aria-hidden />
+        ) : (
+          <button
+            key={it.label}
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={it.run}
+            disabled={it.disabled}
+            aria-pressed={it.active ?? undefined}
+            aria-label={it.label}
+            title={it.key ? `${it.label} (${it.key})` : it.label}
+            className={cx(
+              "grid size-8 shrink-0 place-items-center rounded-md disabled:opacity-30",
+              it.active ? "bg-accent-soft text-accent" : "text-ink-2 hover:bg-surface-2",
+            )}
+          >
+            <it.icon className="size-4" aria-hidden />
+          </button>
+        ),
+      )}
+    </div>
+  );
+}
