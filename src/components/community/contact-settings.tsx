@@ -1,5 +1,8 @@
 "use client";
 
+import { Users } from "lucide-react";
+import { SettingsSection } from "@/components/settings-section";
+
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Field, Input, cx } from "@/components/ui";
@@ -26,11 +29,13 @@ export function ContactSettings(props: { phone: string | null; findByEmail: bool
     });
 
   return (
-    <section id="contact" className="scroll-mt-20 space-y-4">
-      <div className="flex items-center gap-3 border-b border-line pb-2">
-        <h2 className="font-serif text-xl">Friends &amp; contact</h2>
-        {msg ? <span className={cx("text-xs", msg.tone === "ok" ? "text-ok" : "text-danger")} role="status">{msg.text}</span> : null}
-      </div>
+    <SettingsSection
+      id="contact"
+      title="What others can see"
+      icon={<Users />}
+      status={msg ? <span className={cx("text-xs", msg.tone === "ok" ? "text-ok" : "text-danger")} role="status">{msg.text}</span> : null}
+    >
+      <div className="space-y-5 p-5">
 
       <form
         className="flex items-end gap-2"
@@ -77,6 +82,7 @@ export function ContactSettings(props: { phone: string | null; findByEmail: bool
         </div>
       </div>
       {msg?.tone === "error" ? <Alert tone="error">{msg.text}</Alert> : null}
+      </div>
 
       <ConfirmDialog
         open={resetOpen}
@@ -93,15 +99,19 @@ export function ContactSettings(props: { phone: string | null; findByEmail: bool
           })
         }
       />
-    </section>
+    </SettingsSection>
   );
 }
 
 function Switch({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className={cx("flex items-center justify-between gap-4 rounded-lg border border-line bg-surface px-4 py-3", disabled ? "opacity-60" : "cursor-pointer")}>
-      <span className="text-sm">{label}</span>
-      <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-[var(--accent)]" />
+    <label className={cx("flex items-center justify-between gap-4 py-1.5", disabled ? "opacity-60" : "cursor-pointer")}>
+      <span className="text-[15px]">{label}</span>
+      <span className="relative inline-flex shrink-0">
+        <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
+        <span className="h-7 w-12 rounded-full bg-ink-faint transition-colors peer-checked:bg-ok peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2" aria-hidden />
+        <span className="absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" aria-hidden />
+      </span>
     </label>
   );
 }

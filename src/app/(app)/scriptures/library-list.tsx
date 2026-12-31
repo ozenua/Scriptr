@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
 import { formatRef, parseRefKey } from "@/lib/scripture/parse";
 import { formatDate, plural } from "@/lib/format";
-import { cx, inputClass } from "@/components/ui";
+import { cx } from "@/components/ui";
 
 export interface LibraryEntry {
   key: string;
@@ -13,72 +14,95 @@ export interface LibraryEntry {
   testament: "OT" | "NT";
   noteCount: number;
   last: string | null;
-  topics: string[];
   sort: number;
 }
 
+const SORTS = { count: "Most referenced", recent: "Most recent", canon: "Bible order" } as const;
+type Sort = keyof typeof SORTS;
+
+/** SCRIPTURES / library (mobile design): search, sort pill, one list, then books to filter by. */
 export function LibraryList({ entries }: { entries: LibraryEntry[] }) {
   const [q, setQ] = useState("");
-  const [t, setT] = useState<"all" | "OT" | "NT">("all");
-  const [sort, setSort] = useState<"canon" | "count" | "recent">("canon");
+  const [book, setBook] = useState<string | null>(null);
+  const [sort, setSort] = useState<Sort>("count");
 
-  const groups = useMemo(() => {
+  const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    let list = entries.filter(
-      (e) =>
-        (t === "all" || e.testament === t) &&
-        (!needle || label(e.key).toLowerCase().includes(needle) || e.topics.some((x) => x.toLowerCase().includes(needle))),
-    );
-    if (sort === "count") list = [...list].sort((a, b) => b.noteCount - a.noteCount);
-    if (sort === "recent") list = [...list].sort((a, b) => (b.last ?? "").localeCompare(a.last ?? ""));
-    if (sort !== "canon") return [{ book: "", items: list }];
-    const m = new Map<string, LibraryEntry[]>();
-    list.forEach((e) => m.set(e.bookName, [...(m.get(e.bookName) ?? []), e]));
-    return [...m.entries()].map(([book, items]) => ({ book, items }));
-  }, [entries, q, t, sort]);
+    const out = entries.filter((e) => (!book || e.book === book) && (!needle || label(e.key).toLowerCase().includes(needle)));
+    if (sort === "count") return [...out].sort((a, b) => b.noteCount - a.noteCount || a.sort - b.sort);
+    if (sort === "recent") return [...out].sort((a, b) => (b.last ?? "").localeCompare(a.last ?? ""));
+    return out;
+  }, [entries, q, book, sort]);
+
+  const books = useMemo(() => {
+    const m = new Map<string, { book: string; name: string; count: number }>();
+    for (const e of entries) {
+      const b = m.get(e.book) ?? { book: e.book, name: e.bookName, count: 0 };
+      b.count += e.noteCount;
+      m.set(e.book, b);
+    }
+    return [...m.values()].sort((a, b) => b.count - a.count);
+  }, [entries]);
 
   return (
-    <div>
-      <div className="mb-6 flex flex-wrap items-center gap-2">
-        <label htmlFor="lib-q" className="sr-only">Filter scriptures</label>
-        <input id="lib-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by passage or topic" className={cx(inputClass, "h-9 max-w-xs")} />
-        <div className="flex rounded-md border border-line-strong p-0.5 text-sm" role="group" aria-label="Testament">
-          {(["all", "OT", "NT"] as const).map((x) => (
-            <button key={x} onClick={() => setT(x)} aria-pressed={t === x} className={cx("rounded px-2.5 py-1", t === x ? "bg-surface-2 font-medium" : "text-muted")}>
-              {x === "all" ? "All" : x === "OT" ? "Old Testament" : "New Testament"}
-            </button>
-          ))}
-        </div>
-        <label htmlFor="lib-sort" className="ml-auto text-sm text-muted">Sort</label>
-        <select id="lib-sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className={cx(inputClass, "h-9 w-auto")}>
-          <option value="canon">Bible order</option>
-          <option value="count">Most referenced</option>
-          <option value="recent">Most recent</option>
-        </select>
+    <div className="space-y-4">
+      <label className="flex h-14 items-center gap-3 rounded-2xl bg-surface px-4">
+        <Search className="size-[18px] shrink-0 text-ink-faint" aria-hidden />
+        <span className="sr-only">Find a book or verse</span>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a book or verse" className="min-w-0 flex-1 bg-transparent text-base placeholder:text-ink-faint focus:outline-none" />
+      </label>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="relative inline-flex h-10 items-center rounded-full bg-surface pr-9 pl-3.5 text-sm font-medium">
+          <span className="sr-only">Sort</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="appearance-none bg-transparent focus:outline-none">
+            {Object.entries(SORTS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3 size-4" aria-hidden />
+        </label>
+        {book ? (
+          <button type="button" onClick={() => setBook(null)} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-inverse px-3.5 text-sm font-medium text-on-inverse">
+            {books.find((b) => b.book === book)?.name} <X className="size-3.5" aria-label="Clear book filter" />
+          </button>
+        ) : null}
       </div>
 
-      {groups.every((g) => !g.items.length) ? <p className="text-sm text-muted">Nothing matches that filter.</p> : null}
-      <div className="space-y-8">
-        {groups.filter((g) => g.items.length).map((g) => (
-          <section key={g.book || "all"}>
-            {g.book ? <h2 className="mb-2 font-serif text-lg text-ink-2">{g.book}</h2> : null}
-            <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
-              {g.items.map((e) => (
-                <li key={e.key}>
-                  <Link href={`/scriptures/${encodeURIComponent(e.key)}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-surface-2/50">
-                    <span className="min-w-40 font-medium text-scripture">{label(e.key)}</span>
-                    <span className="text-sm text-ink-2">{plural(e.noteCount, "note")}</span>
-                    <span className="flex flex-1 flex-wrap gap-1">
-                      {e.topics.map((x) => <span key={x} className="rounded-full bg-surface-2 px-2 py-0.5 text-xs text-ink-2">{x}</span>)}
-                    </span>
-                    {e.last ? <span className="text-xs text-muted">Last {formatDate(e.last)}</span> : null}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+      {list.length ? (
+        <ul className="divide-y divide-hairline rounded-[24px] bg-surface">
+          {list.map((e) => (
+            <li key={e.key}>
+              <Link href={`/scriptures/${encodeURIComponent(e.key)}`} className="flex items-center gap-3 px-4 py-4 hover:bg-sunken/60">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-base font-semibold">{label(e.key)}</span>
+                  {e.last ? <span className="block truncate text-[13px] text-ink-faint">Last on {formatDate(e.last, { day: "numeric", month: "long" })}</span> : null}
+                </span>
+                <span className="shrink-0 rounded-full bg-sunken px-2.5 py-1 text-xs font-medium text-ink-secondary">{plural(e.noteCount, "note")}</span>
+                <ChevronRight className="size-4 shrink-0 text-ink-faint" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="py-6 text-center text-sm text-ink-faint">Nothing matches that search.</p>
+      )}
+
+      <section aria-labelledby="by-book" className="space-y-3 pt-2">
+        <h2 id="by-book" className="text-[11px] font-semibold text-ink-faint uppercase">By book</h2>
+        <ul className="flex flex-wrap gap-2">
+          {books.map((b) => (
+            <li key={b.book}>
+              <button
+                type="button"
+                aria-pressed={book === b.book}
+                onClick={() => setBook(book === b.book ? null : b.book)}
+                className={cx("inline-flex h-10 items-center gap-2 rounded-full px-3.5 text-sm font-medium", book === b.book ? "bg-inverse text-on-inverse" : "bg-surface hover:bg-sunken")}
+              >
+                {b.name} <span className={book === b.book ? "opacity-70" : "text-ink-faint"}>{b.count}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

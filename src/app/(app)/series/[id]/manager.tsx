@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from "lucide-react";
 import { addNotesToSeries, deleteSeries, removeNoteFromSeries, reorderSeries } from "@/app/actions/series";
 import { ConfirmDialog } from "@/components/confirm";
+import { Drawer } from "@/components/drawer";
 import { NewNoteButton } from "@/components/shell/new-note";
 import { SeriesForm } from "@/components/series/series-form";
 import { Button, cx, inputClass } from "@/components/ui";
@@ -29,6 +30,7 @@ export function SeriesManager({
   const [editing, setEditing] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const [adding, setAdding] = useState("");
+  const [showAdd, setShowAdd] = useState(false);
   const [pending, start] = useTransition();
 
   function move(i: number, d: -1 | 1) {
@@ -43,20 +45,20 @@ export function SeriesManager({
   return (
     <section aria-labelledby="sermons-h">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 id="sermons-h" className="mr-auto font-serif text-xl">Sermons</h2>
+        <h2 id="sermons-h" className={cx("mr-auto text-xl font-semibold", !sermons.length && "sr-only")}>Sermons</h2>
         <Button size="sm" variant="ghost" onClick={() => setEditing(true)}><Pencil className="size-3.5" /> Edit series</Button>
         <Button size="sm" variant="ghost" onClick={() => setConfirmDel(true)} className="text-danger"><Trash2 className="size-3.5" /> Delete</Button>
-        <div className="w-36"><NewNoteButton seriesId={series.id} /></div>
+        {sermons.length ? <div className="w-36"><NewNoteButton seriesId={series.id} /></div> : null}
       </div>
 
       {sermons.length ? (
-        <ol className="divide-y divide-line rounded-xl border border-line bg-surface">
+        <ol className="divide-y divide-hairline rounded-[24px] bg-surface py-1">
           {sermons.map((s, i) => (
-            <li key={s.id} className="flex items-center gap-3 px-3 py-2.5">
-              <span className="w-6 text-right font-serif text-muted tabular-nums">{i + 1}</span>
+            <li key={s.id} className="flex items-center gap-3 py-2.5 pr-2 pl-4">
+              <span className="w-5 text-right font-semibold text-ink-faint tabular-nums">{i + 1}</span>
               <Link href={`/notes/${s.id}`} className="min-w-0 flex-1">
-                <span className="block truncate font-medium hover:text-accent">{noteTitle(s)}</span>
-                <span className="block truncate text-xs text-muted">
+                <span className="block truncate text-base font-medium hover:text-accent">{noteTitle(s)}</span>
+                <span className="block truncate text-[13px] text-ink-faint">
                   {formatDate(s.note_date)}{s.minister_name ? ` · ${s.minister_name}` : ""}{s.scriptureCount ? ` · ${s.scriptureCount} scriptures` : ""}
                 </span>
               </Link>
@@ -77,10 +79,25 @@ export function SeriesManager({
           ))}
         </ol>
       ) : (
-        <p className="rounded-xl border border-dashed border-line-strong p-6 text-center text-sm text-muted">No sermons yet. Add one below or start a new sermon note.</p>
+        <div className="flex flex-col items-center px-6 pt-6 pb-2 text-center">
+          <div className="relative h-32 w-44" aria-hidden>
+            <span className="absolute top-3 left-1 h-28 w-28 -rotate-6 rounded-2xl bg-gradient-to-b from-surface to-transparent shadow-[0_1px_0_var(--hairline)]" />
+            <span className="absolute top-0 right-1 h-28 w-28 rotate-3 rounded-2xl bg-gradient-to-b from-surface to-transparent shadow-[0_1px_0_var(--hairline)]" />
+          </div>
+          <p className="mt-6 text-lg font-semibold">Nothing in this series yet</p>
+          <p className="mt-2 max-w-72 text-[15px] text-ink-secondary">Pull in sermons you have already written, or start the first one now.</p>
+          <div className="mt-6 w-full max-w-sm space-y-2.5">
+            {available.length ? (
+              <button type="button" onClick={() => setShowAdd(true)} className="h-12 w-full rounded-2xl bg-inverse px-4 text-[15px] font-medium text-on-inverse hover:bg-inverse/90">
+                Add existing sermons
+              </button>
+            ) : null}
+            <NewNoteButton seriesId={series.id} look={available.length ? "soft" : "default"} label="Start a sermon note" />
+          </div>
+        </div>
       )}
 
-      {available.length ? (
+      {available.length && (sermons.length || showAdd) ? (
         <form
           className="mt-3 flex gap-2"
           onSubmit={(e) => {
@@ -104,14 +121,9 @@ export function SeriesManager({
         </form>
       ) : null}
 
-      {editing ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={() => setEditing(false)}>
-          <div role="dialog" aria-label="Edit series" className="w-full max-w-md rounded-xl border border-line bg-surface p-5" onClick={(e) => e.stopPropagation()}>
-            <h2 className="mb-4 font-serif text-xl">Edit series</h2>
-            <SeriesForm series={series} existingTitles={existingTitles} onDone={() => { setEditing(false); router.refresh(); }} />
-          </div>
-        </div>
-      ) : null}
+      <Drawer open={editing} onClose={() => setEditing(false)} title="Edit series">
+        <SeriesForm series={series} existingTitles={existingTitles} onDone={() => { setEditing(false); router.refresh(); }} />
+      </Drawer>
 
       <ConfirmDialog
         open={confirmDel}

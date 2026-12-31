@@ -30,7 +30,7 @@ export default function ResetPassword() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-5">
-      <h1 className="font-serif text-2xl">Choose a new password</h1>
+      <h1>Choose a new password</h1>
       {error ? <Alert tone="error">{error}</Alert> : null}
       <Field label="New password" htmlFor="password" hint="At least 8 characters.">
         <Input id="password" name="password" type="password" autoComplete="new-password" required />

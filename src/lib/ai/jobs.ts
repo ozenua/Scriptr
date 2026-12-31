@@ -2,22 +2,22 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatRef, parseRefKey } from "@/lib/scripture/parse";
-import { AI_MODEL, AiError, generate } from "./claude";
 import {
-  buildInput, seriesSummaryPrompt, topicSuggestionsPrompt, topicSummaryPrompt,
+  SYSTEM_PROMPT, buildInput, seriesSummaryPrompt, topicSuggestionsPrompt,
   type PromptInput, type SourceNote,
 } from "./prompt";
-import { SeriesSummaryOut, TopicSuggestionsOut, TopicSummaryOut, type Insight, type InsightScope, type NoteSummary, type TopicSuggestions } from "./schema";
-import { summarizeText } from "./free-providers";
+import { SeriesSummaryOut, TopicSuggestionsOut, type Insight, type InsightScope, type NoteSummary, type TopicSuggestions } from "./schema";
+import { generate, summarizeText } from "./free-providers";
+import { AiError } from "./structured";
 import { SummarizeError, parseBullets } from "./summarizer";
-import { verifySeriesSummary, verifyTopicSuggestions, verifyTopicSummary } from "./verify";
+import { verifySeriesSummary, verifyTopicSuggestions } from "./verify";
 
 export const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT || 40);
 /** A "running" row older than this is treated as abandoned (server restart, crash). */
 const STALE_RUN_MS = 5 * 60_000;
 /** Automatic runs for the same target wait at least this long after the last one. */
 const AUTO_COOLDOWN_MS = 10 * 60_000;
-const MIN_CHARS: Record<InsightScope, number> = { note_summary: 200, note_topics: 80, series: 80, topic: 80 };
+const MIN_CHARS: Record<InsightScope, number> = { note_summary: 200, note_topics: 80, series: 80 };
 
 export const INSIGHT_COLUMNS = "id, scope, target_id, status, content, source_note_ids, source_hash, model, error, auto, started_at, finished_at";
 
@@ -79,6 +79,8 @@ async function gather(supabase: SupabaseClient, scope: InsightScope, targetId: s
   if (scope === "note_summary" || scope === "note_topics") {
     const { data: note } = await supabase.from("notes").select(NOTE_COLS).eq("id", targetId).is("deleted_at", null).maybeSingle();
     if (!note) throw new InsightError("Note not found.", 404);
+    if (scope === "note_topics" && (note as NoteRow).note_type !== "study")
+      throw new InsightError("Tags are only for study notes.");
     const refs = await refsFor(supabase, [note.id]);
     const input = buildInput([toSource(note as NoteRow, refs)]);
     if ((input.sources[0].text.trim().length) < MIN_CHARS[scope])
@@ -107,35 +109,18 @@ async function gather(supabase: SupabaseClient, scope: InsightScope, targetId: s
     };
   }
 
-  if (scope === "series") {
-    const { data: s } = await supabase.from("series").select("id, title, description").eq("id", targetId).maybeSingle();
-    if (!s) throw new InsightError("Series not found.", 404);
-    const { data: notes } = await supabase
-      .from("notes").select(NOTE_COLS).eq("series_id", targetId).is("deleted_at", null)
-      .order("series_position", { ascending: true, nullsFirst: false }).order("note_date");
-    const rows = ((notes ?? []) as NoteRow[]).filter((n) => (n.content_text ?? "").trim());
-    if (!rows.length || rows.reduce((a, n) => a + n.content_text.length, 0) < MIN_CHARS.series)
-      throw new InsightError("Add notes to the sermons in this series first.");
-    const refs = await refsFor(supabase, rows.map((n) => n.id));
-    const input = buildInput(rows.map((n) => toSource(n, refs)));
-    return { input, hash: hashOf(scope, input, [s.title, s.description]), prompt: () => seriesSummaryPrompt(input, s.title, s.description) };
-  }
-
-  const { data: t } = await supabase.from("topics").select("id, name, description").eq("id", targetId).maybeSingle();
-  if (!t) throw new InsightError("Topic not found.", 404);
-  const { data: links } = await supabase.from("note_topics").select("note_id").eq("topic_id", targetId);
-  const ids = (links ?? []).map((l) => l.note_id);
-  const { data: notes } = ids.length
-    ? await supabase.from("notes").select(NOTE_COLS).in("id", ids).is("deleted_at", null).order("note_date", { ascending: false })
-    : { data: [] };
+  // series
+  const { data: s } = await supabase.from("series").select("id, title, description").eq("id", targetId).maybeSingle();
+  if (!s) throw new InsightError("Series not found.", 404);
+  const { data: notes } = await supabase
+    .from("notes").select(NOTE_COLS).eq("series_id", targetId).is("deleted_at", null)
+    .order("series_position", { ascending: true, nullsFirst: false }).order("note_date");
   const rows = ((notes ?? []) as NoteRow[]).filter((n) => (n.content_text ?? "").trim());
-  if (!rows.length || rows.reduce((a, n) => a + n.content_text.length, 0) < MIN_CHARS.topic)
-    throw new InsightError("Tag some notes with this topic first.");
+  if (!rows.length || rows.reduce((a, n) => a + n.content_text.length, 0) < MIN_CHARS.series)
+    throw new InsightError("Add notes to the sermons in this series first.");
   const refs = await refsFor(supabase, rows.map((n) => n.id));
-  // Most recent notes first, so the size cap keeps the newest; then present oldest first.
   const input = buildInput(rows.map((n) => toSource(n, refs)));
-  input.sources.reverse().forEach((s, i) => (s.label = `S${i + 1}`));
-  return { input, hash: hashOf(scope, input, [t.name, t.description]), prompt: () => topicSummaryPrompt(input, t.name, t.description) };
+  return { input, hash: hashOf(scope, input, [s.title, s.description]), prompt: () => seriesSummaryPrompt(input, s.title, s.description) };
 }
 
 function rejectedOf(prev: Insight | null) {
@@ -210,22 +195,18 @@ export async function startInsight(
     try {
       const prompt = g.prompt(existing);
       let content: unknown;
-      let model = AI_MODEL;
+      let model = "";
       if (scope === "note_summary") {
         const r = await summarizeText(prompt);
         content = { bullets: parseBullets(r.summary).slice(0, 5) } satisfies NoteSummary;
         model = r.provider;
       } else if (scope === "note_topics") {
-        const r = await generate(TopicSuggestionsOut, prompt, { effort: "low", maxTokens: 4000 });
+        const r = await generate(TopicSuggestionsOut, SYSTEM_PROMPT, prompt, { maxTokens: 2000 });
         content = verifyTopicSuggestions(r.data, g.extra!.existing, g.extra!.current, rejectedOf(existing));
         model = r.model;
-      } else if (scope === "series") {
-        const r = await generate(SeriesSummaryOut, prompt);
-        content = verifySeriesSummary(r.data, g.input);
-        model = r.model;
       } else {
-        const r = await generate(TopicSummaryOut, prompt);
-        content = verifyTopicSummary(r.data, g.input);
+        const r = await generate(SeriesSummaryOut, SYSTEM_PROMPT, prompt, { maxTokens: 8000 });
+        content = verifySeriesSummary(r.data, g.input);
         model = r.model;
       }
       await supabase

@@ -1,6 +1,7 @@
 import "server-only";
 import OpenAI from "openai";
 import { createSummarizer, type SummaryProvider } from "./summarizer";
+import { createJsonGenerator } from "./structured";
 
 /**
  * The free-tier providers, tried in this order. Each is an OpenAI-compatible
@@ -16,6 +17,8 @@ function provider(opts: {
   maxChars: number;
   timeoutMs: number;
   extraReady?: boolean;
+  /** Supports response_format: json_object. */
+  jsonMode?: boolean;
 }): SummaryProvider {
   const enabled = !!opts.apiKey && opts.extraReady !== false;
   let client: OpenAI | null = null;
@@ -23,12 +26,13 @@ function provider(opts: {
     name: opts.model,
     maxChars: opts.maxChars,
     enabled,
-    async complete(system, text) {
+    async complete(system, text, o = {}) {
       client ??= new OpenAI({ apiKey: opts.apiKey, baseURL: opts.baseURL, timeout: opts.timeoutMs, maxRetries: 0 });
       const res = await client.chat.completions.create({
         model: opts.model,
-        max_tokens: 500,
+        max_tokens: o.maxTokens ?? 500,
         temperature: 0.3,
+        ...(o.json && opts.jsonMode ? { response_format: { type: "json_object" as const } } : {}),
         messages: [
           { role: "system", content: system },
           { role: "user", content: text },
@@ -50,6 +54,7 @@ export const FREE_PROVIDERS: SummaryProvider[] = [
     apiKey: process.env.GEMINI_API_KEY,
     maxChars: 2_000_000,
     timeoutMs: 90_000, // very long inputs take a while
+    jsonMode: true,
   }),
   provider({
     name: "cloudflare",
@@ -64,3 +69,6 @@ export const FREE_PROVIDERS: SummaryProvider[] = [
 
 /** Process-wide summariser; its SHA-256 cache means repeat requests cost no quota. */
 export const summarizeText = createSummarizer(FREE_PROVIDERS);
+
+/** Structured output (topic suggestions, series and topic summaries) on the same providers. */
+export const generate = createJsonGenerator(FREE_PROVIDERS);

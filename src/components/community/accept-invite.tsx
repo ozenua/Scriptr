@@ -14,6 +14,7 @@ export function AcceptInvite({ kind, code, label }: { kind: "friend" | "group"; 
       {error ? <Alert tone="error">{error}</Alert> : null}
       <Button
         variant="primary"
+        className="w-full"
         disabled={busy}
         onClick={() =>
           start(async () => {

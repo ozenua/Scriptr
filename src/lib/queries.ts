@@ -8,6 +8,7 @@ export interface NoteCardData {
   note_type: NoteType;
   note_date: string;
   minister_name: string | null;
+  primary_scripture: string | null;
   updated_at: string;
   series: { id: string; title: string } | null;
   topics: { id: string; name: string }[];
@@ -16,7 +17,7 @@ export interface NoteCardData {
 }
 
 export const CARD_SELECT =
-  "id, title, note_type, note_date, minister_name, updated_at, content_text, series_id, series_position, series:series_id(id, title), note_topics(topics(id, name)), note_scriptures(source_type)";
+  "id, title, note_type, note_date, minister_name, primary_scripture, updated_at, content_text, series_id, series_position, series:series_id(id, title), note_topics(topics(id, name)), note_scriptures(source_type)";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function toCard(n: any): NoteCardData {
@@ -26,6 +27,7 @@ export function toCard(n: any): NoteCardData {
     note_type: n.note_type,
     note_date: n.note_date,
     minister_name: n.minister_name,
+    primary_scripture: n.primary_scripture ?? null,
     updated_at: n.updated_at,
     series: Array.isArray(n.series) ? (n.series[0] ?? null) : (n.series ?? null),
     topics: (n.note_topics ?? []).map((t: { topics: unknown }) => (Array.isArray(t.topics) ? t.topics[0] : t.topics)).filter(Boolean),
@@ -34,11 +36,12 @@ export function toCard(n: any): NoteCardData {
   };
 }
 
-export async function noteCards(supabase: SupabaseClient, opts: { ids?: string[]; type?: NoteType; limit?: number; seriesId?: string } = {}) {
+export async function noteCards(supabase: SupabaseClient, opts: { ids?: string[]; type?: NoteType; limit?: number; seriesId?: string; order?: "updated" | "newest" | "oldest" } = {}) {
   let q = supabase.from("notes").select(CARD_SELECT).is("deleted_at", null);
   if (opts.ids) q = q.in("id", opts.ids.length ? opts.ids : ["00000000-0000-0000-0000-000000000000"]);
   if (opts.type) q = q.eq("note_type", opts.type);
   if (opts.seriesId) q = q.eq("series_id", opts.seriesId).order("series_position", { ascending: true, nullsFirst: false });
+  if (opts.order === "newest" || opts.order === "oldest") q = q.order("note_date", { ascending: opts.order === "oldest" });
   q = q.order("updated_at", { ascending: false }).limit(opts.limit ?? 100);
   const { data, error } = await q;
   if (error) throw new Error(error.message);
@@ -72,21 +75,6 @@ export async function activityForRange(supabase: SupabaseClient, from: string, t
     map.set(r.activity_date, d);
   }
   return map;
-}
-
-/** Topics referenced by notes for a set of note ids, with counts. */
-export async function topicsForNotes(supabase: SupabaseClient, noteIds: string[]) {
-  if (!noteIds.length) return [] as { id: string; name: string; count: number }[];
-  const { data } = await supabase.from("note_topics").select("topic_id, topics(id, name)").in("note_id", noteIds);
-  const m = new Map<string, { id: string; name: string; count: number }>();
-  for (const r of data ?? []) {
-    const t = (Array.isArray(r.topics) ? r.topics[0] : r.topics) as { id: string; name: string } | null;
-    if (!t) continue;
-    const e = m.get(t.id) ?? { ...t, count: 0 };
-    e.count++;
-    m.set(t.id, e);
-  }
-  return [...m.values()].sort((a, b) => b.count - a.count);
 }
 
 /** Scripture refs used by a set of notes, with counts. */

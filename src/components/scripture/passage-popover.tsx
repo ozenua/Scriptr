@@ -12,13 +12,15 @@ interface Props {
   anchor: DOMRect | null;
   onClose: () => void;
   source?: { id: string; title: string } | null;
+  /** Desktop (1280 and up): sits in the editor's right column instead of floating. */
+  docked?: boolean;
 }
 
 /**
  * Contextual passage view (PRD 8.4). Changing the translation only changes what
  * is displayed; the reference stored in the note is untouched (PRD 8.5).
  */
-export function PassagePopover({ refKey, anchor, onClose, source }: Props) {
+export function PassagePopover({ refKey, anchor, onClose, source, docked }: Props) {
   const { prefs } = usePrefs();
   const [bible, setBible] = useState<string | null>(null);
   const [versions, setVersions] = useState<Version[]>([]);
@@ -48,6 +50,7 @@ export function PassagePopover({ refKey, anchor, onClose, source }: Props) {
   }, [refKey, bible]);
 
   useEffect(() => {
+    if (docked) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     const onDown = (e: MouseEvent) => {
       if (box.current && !box.current.contains(e.target as Node) && !(e.target as HTMLElement).closest?.("[data-ref]")) onClose();
@@ -59,17 +62,17 @@ export function PassagePopover({ refKey, anchor, onClose, source }: Props) {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("mousedown", onDown);
     };
-  }, [onClose]);
+  }, [onClose, docked]);
 
   useLayoutEffect(() => {
-    if (!anchor || window.innerWidth < 640) return setPos(null);
+    if (docked || !anchor || window.innerWidth < 640) return setPos(null);
     const w = 400;
     const h = box.current?.offsetHeight ?? 320;
     let top = anchor.bottom + 8;
     if (top + h > window.innerHeight - 12) top = Math.max(12, anchor.top - h - 8);
     const left = Math.min(Math.max(12, anchor.left), window.innerWidth - w - 12);
     setPos({ top, left });
-  }, [anchor, data, error]);
+  }, [anchor, data, error, docked]);
 
   async function copy() {
     if (!data) return;
@@ -80,6 +83,66 @@ export function PassagePopover({ refKey, anchor, onClose, source }: Props) {
   }
 
   const title = ref ? formatRef(ref) : refKey;
+
+  if (docked) {
+    return (
+      <section aria-label={`${title} passage`} className="rounded-xl bg-slab text-slab-ink">
+        <div className="flex items-center gap-2 px-5 pt-5">
+          <h2 className="min-w-0 flex-1 truncate text-lg font-bold text-white dark:text-slab-ink">{title}</h2>
+          <label className="sr-only" htmlFor="bible-version-docked">Translation</label>
+          <select
+            id="bible-version-docked"
+            value={bible ?? ""}
+            onChange={(e) => setBible(e.target.value)}
+            className="h-8 max-w-28 rounded-full border-0 bg-white/10 px-3 text-xs text-slab-ink"
+            disabled={!versions.length}
+          >
+            {versions.length ? (
+              versions.map((v) => <option key={v.id} value={v.id} title={v.name}>{v.abbreviation}</option>)
+            ) : (
+              <option value={bible ?? ""}>{data?.abbreviation || "Version"}</option>
+            )}
+          </select>
+          <button onClick={onClose} className="grid size-8 place-items-center rounded-full bg-white/10 hover:bg-white/20" aria-label="Close passage">
+            <X className="size-4" />
+          </button>
+        </div>
+        <div className="max-h-[calc(100dvh-320px)] min-h-24 overflow-y-auto px-5 py-4">
+          {error ? (
+            <p className="text-sm">{error} Your note is unaffected.</p>
+          ) : !data ? (
+            <div className="space-y-2" aria-busy>
+              {[90, 100, 75, 85].map((w, i) => <div key={i} className="h-3.5 animate-pulse rounded bg-white/10" style={{ width: `${w}%` }} />)}
+            </div>
+          ) : (
+            <blockquote className="text-[1.05rem] leading-relaxed whitespace-pre-wrap">
+              {data.text.split(/(\[\d+\])/g).map((part, i) =>
+                /^\[\d+\]$/.test(part) ? (
+                  <sup key={i} className="mr-0.5 text-[0.65em] font-semibold text-slab-verse">{part.slice(1, -1)}</sup>
+                ) : (
+                  part
+                ),
+              )}
+              <cite className="mt-3 block text-xs not-italic opacity-70">
+                {data.reference}
+                {data.abbreviation ? ` (${data.abbreviation})` : ""}
+              </cite>
+            </blockquote>
+          )}
+          {data?.copyright ? <p className="mt-3 text-[11px] leading-snug opacity-60">{data.copyright}</p> : null}
+        </div>
+        <div className="flex items-center gap-1 border-t border-white/10 px-3 py-2 text-sm">
+          <button onClick={copy} disabled={!data} className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 hover:bg-white/10 disabled:opacity-40">
+            {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+            {copied ? "Copied" : "Copy"}
+          </button>
+          <Link href={`/scriptures/${encodeURIComponent(refKey)}`} className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 hover:bg-white/10">
+            <ExternalLink className="size-4" /> All notes
+          </Link>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <>
@@ -97,7 +160,7 @@ export function PassagePopover({ refKey, anchor, onClose, source }: Props) {
         }
       >
         <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-          <h2 className="min-w-0 flex-1 truncate font-serif text-lg">{title}</h2>
+          <h2 className="min-w-0 flex-1 truncate font-semibold text-lg">{title}</h2>
           <label className="sr-only" htmlFor="bible-version">Translation</label>
           <select
             id="bible-version"
@@ -134,7 +197,7 @@ export function PassagePopover({ refKey, anchor, onClose, source }: Props) {
               ))}
             </div>
           ) : (
-            <p className="font-serif text-[1.05rem] leading-relaxed whitespace-pre-wrap text-ink">
+            <p className="font-semibold text-[1.05rem] leading-relaxed whitespace-pre-wrap text-ink">
               {data.text.split(/(\[\d+\])/g).map((part, i) =>
                 /^\[\d+\]$/.test(part) ? (
                   <sup key={i} className="mr-0.5 font-sans text-[0.65em] font-medium text-scripture">

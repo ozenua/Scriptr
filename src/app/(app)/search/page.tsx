@@ -29,8 +29,16 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   const [seriesRes, topicsRes] = await Promise.all([
     supabase.from("series").select("id, title").order("title"),
-    supabase.from("topics").select("id, name").order("name"),
+    // Tags only live on study notes; sermon topics from before are kept but not offered.
+    supabase.from("note_topics").select("topics(id, name), notes!inner(note_type)").eq("notes.note_type", "study"),
   ]);
+  const tagMap = new Map<string, { id: string; name: string }>();
+  for (const r of (topicsRes.data ?? []) as { topics: unknown }[]) {
+    const t = (Array.isArray(r.topics) ? r.topics[0] : r.topics) as { id: string; name: string } | null;
+    if (t) tagMap.set(t.id, t);
+  }
+  const tags = [...tagMap.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const tagFilter = sp.topic && UUID.test(sp.topic) ? sp.topic : null;
   const hasFilter = !!(q || sp.type || sp.series || sp.topic || sp.minister || scriptureInput || sp.from || sp.to);
 
   let results: Awaited<ReturnType<typeof noteCards>> = [];
@@ -38,9 +46,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   if (hasFilter) {
     const { data, error: e } = await supabase.rpc("search_notes", {
       q: qIsRef ? null : q || null,
-      p_note_type: sp.type === "sermon" || sp.type === "study" ? sp.type : null,
+      // A tag filter means study notes only.
+      p_note_type: tagFilter ? "study" : sp.type === "sermon" || sp.type === "study" ? sp.type : null,
       p_series: sp.series && UUID.test(sp.series) ? sp.series : null,
-      p_topic: sp.topic && UUID.test(sp.topic) ? sp.topic : null,
+      p_topic: tagFilter,
       p_minister: sp.minister?.trim() || null,
       p_scripture: scriptureKey,
       p_from: sp.from && DATE.test(sp.from) ? sp.from : null,
@@ -55,7 +64,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   }
   const needle = q.toLowerCase();
   const seriesHits = q && !qIsRef ? (seriesRes.data ?? []).filter((s) => s.title.toLowerCase().includes(needle)) : [];
-  const topicHits = q && !qIsRef ? (topicsRes.data ?? []).filter((t) => t.name.toLowerCase().includes(needle)) : [];
+  const topicHits = q && !qIsRef ? tags.filter((t) => t.name.toLowerCase().includes(needle)) : [];
   const sermons = results.filter((r) => r.note_type === "sermon");
   const studies = results.filter((r) => r.note_type === "study");
 
@@ -73,7 +82,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <div className="grid gap-3 border-t border-line p-4 sm:grid-cols-2 lg:grid-cols-4">
             <Sel name="type" label="Note type" value={sp.type} options={[["sermon", "Sermons"], ["study", "Bible studies"]]} />
             <Sel name="series" label="Series" value={sp.series} options={(seriesRes.data ?? []).map((s) => [s.id, s.title])} />
-            <Sel name="topic" label="Topic" value={sp.topic} options={(topicsRes.data ?? []).map((t) => [t.id, t.name])} />
+            <Sel name="topic" label="Study tag" value={sp.topic} options={tags.map((t) => [t.id, t.name])} />
             <Txt name="minister" label="Minister" value={sp.minister} />
             <Txt name="scripture" label="Scripture" value={sp.scripture} placeholder="e.g. John 3" />
             <Txt name="from" label="From" value={sp.from} type="date" />
@@ -111,14 +120,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             ) : null}
             {topicHits.length ? (
               <div>
-                <h2 className="mb-2 text-sm font-medium text-muted">Topics</h2>
-                <div className="flex flex-wrap gap-2">{topicHits.map((t) => <Link key={t.id} href={`/topics/${t.id}`} className="rounded-full border border-line bg-surface px-3 py-1 text-sm hover:border-accent">{t.name}</Link>)}</div>
+                <h2 className="mb-2 text-sm font-medium text-muted">Study tags</h2>
+                <div className="flex flex-wrap gap-2">{topicHits.map((t) => <Link key={t.id} href={`/search?topic=${t.id}`} className="rounded-full border border-line bg-surface px-3 py-1 text-sm hover:border-accent">{t.name}</Link>)}</div>
               </div>
             ) : null}
           </section>
         ) : null}
-        {sermons.length ? <section><h2 className="mb-3 font-serif text-xl">Sermons <span className="text-base text-muted">{sermons.length}</span></h2><NoteGrid notes={sermons} /></section> : null}
-        {studies.length ? <section><h2 className="mb-3 font-serif text-xl">Bible studies <span className="text-base text-muted">{studies.length}</span></h2><NoteGrid notes={studies} /></section> : null}
+        {sermons.length ? <section><h2 className="mb-3 font-semibold text-xl">Sermons <span className="text-base text-muted">{sermons.length}</span></h2><NoteGrid notes={sermons} /></section> : null}
+        {studies.length ? <section><h2 className="mb-3 font-semibold text-xl">Bible studies <span className="text-base text-muted">{studies.length}</span></h2><NoteGrid notes={studies} /></section> : null}
       </div>
     </div>
   );

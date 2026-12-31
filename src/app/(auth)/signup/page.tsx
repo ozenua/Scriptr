@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, Button, Field, Input } from "@/components/ui";
+import { PasswordInput } from "@/components/password-input";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -43,27 +44,29 @@ export default function SignupPage() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-5" noValidate>
+    <form onSubmit={onSubmit} className="flex flex-1 flex-col gap-5" noValidate>
       <div>
-        <h1 className="font-serif text-2xl">Start your journal</h1>
-        <p className="mt-1 text-sm text-muted">Your notes are private to you.</p>
+        <h1>Create your journal</h1>
+        <p className="mt-2 text-base text-ink-secondary">A quiet place for sermons, study and everything the Word stirs up.</p>
       </div>
       {error ? <Alert tone="error">{error}</Alert> : null}
       <Field label="Full name" htmlFor="name">
-        <Input id="name" name="name" autoComplete="name" required />
+        <Input id="name" name="name" autoComplete="name" placeholder="What should we call you?" required />
       </Field>
       <Field label="Email" htmlFor="email">
-        <Input id="email" name="email" type="email" autoComplete="email" required />
+        <Input id="email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
       </Field>
       <Field label="Password" htmlFor="password" hint="At least 8 characters.">
-        <Input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required />
+        <PasswordInput id="password" name="password" autoComplete="new-password" minLength={8} placeholder="Create a password" required />
       </Field>
-      <Button type="submit" variant="primary" className="w-full" disabled={busy}>
-        {busy ? "Creating account…" : "Create account"}
-      </Button>
-      <p className="text-center text-sm text-muted">
-        Already have an account? <Link href="/login" className="text-accent hover:underline">Log in</Link>
-      </p>
+      <div className="mt-auto space-y-4 pt-6">
+        <Button type="submit" variant="primary" className="w-full" disabled={busy}>
+          {busy ? "Creating account…" : "Create account"}
+        </Button>
+        <p className="text-center text-sm text-ink-secondary">
+          Already have an account? <Link href="/login" className="ml-1 font-medium text-ink hover:underline">Log in</Link>
+        </p>
+      </div>
     </form>
   );
 }

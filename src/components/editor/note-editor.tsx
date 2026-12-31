@@ -13,7 +13,7 @@ import TaskItem from "@tiptap/extension-task-item";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Extension } from "@tiptap/core";
 import {
-  AlertTriangle, BookOpen, CalendarDays, Check, CloudOff, Layers, Loader2, MapPin, Mic2, MoreHorizontal, Trash2, User, Users,
+  AlertTriangle, BookOpen, CalendarDays, Check, ChevronDown, CloudOff, Layers, Loader2, MapPin, Mic, Mic2, MoreHorizontal, Trash2, User, Users,
 } from "lucide-react";
 import { ScriptureHighlight, scripturePluginKey, type ScriptureStorage } from "./scripture-extension";
 import { Toolbar, promptLink } from "./toolbar";
@@ -27,7 +27,7 @@ import { PassagePopover } from "@/components/scripture/passage-popover";
 import { loadPassage, resolveBible } from "@/components/scripture/bible-client";
 import { ConfirmDialog } from "@/components/confirm";
 import { usePrefs } from "@/components/prefs";
-import { Button, cx, inputClass } from "@/components/ui";
+import { BackLink, Button, cx, compactInputClass } from "@/components/ui";
 import { trashNote, setNoteSeries } from "@/app/actions/notes";
 import { ShareNoteDialog } from "@/components/community/share-note";
 import { createSeries } from "@/app/actions/series";
@@ -37,18 +37,47 @@ import { NOTE_TYPE_LABEL, noteTitle, type Note, type NoteScripture, type Series,
 const SIZE = { sm: "1rem", md: "1.125rem", lg: "1.25rem" } as const;
 const LEADING = { normal: "1.55", relaxed: "1.75", loose: "2" } as const;
 
+/** Asks the scripture panel to focus its "Add a scripture" field. */
+export function promptScripture() {
+  window.dispatchEvent(new CustomEvent("scriptr:add-scripture"));
+}
+
+// Desktop shortcuts (web PRD). Runs ahead of StarterKit so ⌘⇧7 is the checklist, not a numbered list.
 const Shortcuts = Extension.create({
   name: "scriptrShortcuts",
+  priority: 1000,
   addKeyboardShortcuts() {
     return {
       "Mod-k": () => {
+        promptScripture();
+        return true;
+      },
+      "Mod-Shift-k": () => {
         promptLink(this.editor as Editor);
         return true;
       },
-      "Mod-Shift-9": () => this.editor.commands.toggleTaskList(),
+      "Mod-Shift-7": () => this.editor.commands.toggleTaskList(),
+      "Mod-Shift-9": () => this.editor.commands.toggleOrderedList(),
     };
   },
 });
+
+function useMinWidth(px: number) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(`(min-width: ${px}px)`);
+    const sync = () => setOn(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, [px]);
+  return on;
+}
+
+function countWords(text: string) {
+  const m = text.trim().match(/\S+/g);
+  return m ? m.length : 0;
+}
 
 interface Props {
   note: Note;
@@ -99,6 +128,10 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
   const [copyLink, setCopyLink] = useState<string | null>(null);
 
   const save = useAutosave(note.id, note.revision, setRows);
+  const wide = useMinWidth(1280);
+  const [words, setWords] = useState(0);
+  const [stuck, setStuck] = useState(false);
+  const toolbarSentinel = useRef<HTMLDivElement>(null);
   const isSermon = note.note_type === "sermon";
 
   const storage = useRef<ScriptureStorage | null>(null);
@@ -136,7 +169,10 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
       st.removed = new Set(rows.filter((r) => r.source_type === "removed").map((r) => r.ref_key));
       refresh(editor);
     },
-    onUpdate: ({ editor }) => save.setContent(editor.getJSON() as TiptapDoc),
+    onUpdate: ({ editor }) => {
+      save.setContent(editor.getJSON() as TiptapDoc);
+      setWords(countWords(editor.getText()));
+    },
   });
 
   // Restore an unsynced draft from a previous visit (offline / closed tab).
@@ -255,26 +291,59 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
     adoptTheirs();
   }
 
+  useEffect(() => {
+    if (editor) setWords(countWords(editor.getText()));
+  }, [editor]);
+
+  // The toolbar gets its hairline only once the page has scrolled under it.
+  useEffect(() => {
+    const el = toolbarSentinel.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  // At 1280 and up the passage sits beside the note, so show the first one straight away.
+  const firstKey = rows[0]?.ref_key;
+  useEffect(() => {
+    if (wide && !open && firstKey) setOpen({ key: firstKey, anchor: null });
+    // Only when the panel first has something to show, not every time it is closed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wide, firstKey]);
+
   const sourceForPopover = useMemo(() => ({ id: note.id, title: title || noteTitle(note) }), [note, title]);
   const ep = prefs.editor_preferences;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_260px]">
-      <article className="min-w-0">
-        <div className="mb-4 flex items-center gap-3 text-sm text-muted">
-          <span className="inline-flex items-center gap-1.5 font-medium text-ink-2">
+    <div className="grid gap-8 xl:grid-cols-[minmax(0,760px)_clamp(300px,28vw,420px)] xl:justify-center xl:gap-10">
+      <article className="min-w-0 xl:col-start-1">
+        <div className="mb-5 flex items-center gap-3 text-sm text-muted">
+          <BackLink href="/notes" label="Notes" onPaper />
+          <span className="h-5 w-px bg-line max-lg:hidden" aria-hidden />
+          <span className="inline-flex items-center gap-1.5 font-medium text-ink-2 max-lg:hidden">
             {isSermon ? <Mic2 className="size-4" aria-hidden /> : <BookOpen className="size-4" aria-hidden />}
             {NOTE_TYPE_LABEL[note.note_type]}
           </span>
-          <SaveIndicator state={save.state} savedAt={save.savedAt} onRetry={() => save.flush()} />
-          <div className="relative ml-auto">
+          {/* Phone: a "Study" pill for studies, then the save state beside the actions button. */}
+          <span className="ml-auto flex items-center gap-3 lg:hidden">
+            {!isSermon ? (
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-study-tint px-3 text-[13px] font-medium text-study">
+                <BookOpen className="size-3.5" aria-hidden /> Study
+              </span>
+            ) : null}
+            <span className="text-ink-faint">
+              <SaveIndicator state={save.state} savedAt={save.savedAt} onRetry={() => save.flush()} />
+            </span>
+          </span>
+          <div className="relative lg:ml-auto">
             <button
               type="button"
               onClick={() => setMenu((m) => !m)}
               aria-haspopup="menu"
               aria-expanded={menu}
               aria-label="Note actions"
-              className="grid size-8 place-items-center rounded-md hover:bg-surface-2"
+              className="grid size-11 place-items-center rounded-full bg-sunken hover:bg-sunken-hover lg:size-9"
             >
               <MoreHorizontal className="size-4" />
             </button>
@@ -344,16 +413,79 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
             }
           }}
           placeholder={isSermon ? "Sermon title" : "Study title (optional)"}
-          className="w-full resize-none overflow-hidden bg-transparent font-serif text-3xl leading-tight tracking-tight placeholder:text-muted/70 focus:outline-none sm:text-4xl"
+          className="w-full resize-none overflow-hidden bg-transparent font-bold text-3xl leading-tight tracking-tight placeholder:text-muted/70 focus:outline-none sm:text-4xl"
         />
         {isSermon && !title.trim() ? <p className="mt-1 text-xs text-muted">Add a title when you&apos;re ready. It&apos;s needed to find this sermon later.</p> : null}
 
-        <div className="mt-5 grid gap-x-6 gap-y-3 border-y border-line py-4 sm:grid-cols-2">
+        {/* Phone layout (mobile design): date line, then the details as chips. */}
+        <div className="lg:hidden">
+          <label className="relative mt-1 inline-block text-[13px] text-ink-faint">
+            <span>{meta.note_date ? formatLongDate(meta.note_date) : "Add a date"}</span>
+            <input
+              type="date"
+              aria-label="Date"
+              value={meta.note_date}
+              onChange={(e) => e.target.value && field("note_date", e.target.value)}
+              onClick={(e) => (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.()}
+              className="absolute inset-0 cursor-pointer opacity-0"
+            />
+          </label>
+          {isSermon ? (
+            <div className="relative -mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
+              <label className={chipClass}>
+                <Mic className="size-4 shrink-0 text-coral" aria-hidden />
+                <span className="sr-only">Ministering</span>
+                <input value={meta.minister_name} onChange={(e) => field("minister_name", e.target.value)} placeholder="Who preached?" className={cx(chipInput, "w-32")} />
+              </label>
+              {newSeries === null ? (
+                <label className={cx(chipClass, "relative pr-9")}>
+                  <span className="sr-only">Series</span>
+                  <select value={seriesId ?? ""} onChange={(e) => changeSeries(e.target.value)} className={cx(chipInput, "max-w-36 appearance-none truncate [field-sizing:content]")}>
+                    <option value="">No series</option>
+                    {seriesList.map((s) => (
+                      <option key={s.id} value={s.id}>{s.title}</option>
+                    ))}
+                    <option value="__new">+ New series…</option>
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3.5 size-4 text-ink-secondary" aria-hidden />
+                </label>
+              ) : null}
+              <label className={chipClass}>
+                <MapPin className="size-4 shrink-0 text-ink-secondary" aria-hidden />
+                <span className="sr-only">Location</span>
+                <input value={meta.location} onChange={(e) => field("location", e.target.value)} placeholder="Location" className={cx(chipInput, "w-28")} />
+              </label>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-3">
+              <label className="flex h-14 items-center gap-3 rounded-2xl bg-inverse px-4 text-on-inverse">
+                <BookOpen className="size-5 shrink-0 text-study" aria-hidden />
+                <span className="sr-only">Primary scripture</span>
+                <input
+                  value={primary}
+                  onChange={(e) => setPrimary(e.target.value)}
+                  onBlur={commitPrimary}
+                  placeholder="Main passage, e.g. Romans 8"
+                  aria-invalid={!!primaryError}
+                  className="min-w-0 flex-1 bg-transparent text-base font-semibold placeholder:text-on-inverse/50 focus:outline-none"
+                />
+              </label>
+              {primaryError ? <p className="text-xs text-danger">{primaryError}</p> : null}
+              <label className={cx(chipClass, "w-fit")}>
+                <Layers className="size-4 shrink-0 text-ink-secondary" aria-hidden />
+                <span className="sr-only">Study topic</span>
+                <input value={meta.study_topic} onChange={(e) => field("study_topic", e.target.value)} placeholder="Theme" className={cx(chipInput, "w-40")} />
+              </label>
+            </div>
+          )}
+        </div>
+
+        <div className={cx("mt-5 grid gap-x-6 gap-y-3 border-y border-line py-4 xl:grid-cols-2", newSeries === null && "max-lg:hidden", newSeries !== null && "max-lg:mt-3 max-lg:border-0 max-lg:py-0 max-lg:[&>*:not(:first-child)]:hidden")}>
           {isSermon ? (
             <>
               <MetaRow icon={<Layers className="size-4" />} label="Series" htmlFor="m-series">
                 {newSeries === null ? (
-                  <select id="m-series" value={seriesId ?? ""} onChange={(e) => changeSeries(e.target.value)} className={cx(inputClass, "h-8")}>
+                  <select id="m-series" value={seriesId ?? ""} onChange={(e) => changeSeries(e.target.value)} className={cx(compactInputClass, "h-9")}>
                     <option value="">No series</option>
                     {seriesList.map((s) => (
                       <option key={s.id} value={s.id}>{s.title}</option>
@@ -373,7 +505,7 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
                         if (e.key === "Escape") setNewSeries(null);
                       }}
                       placeholder="New series name"
-                      className={cx(inputClass, "h-8 min-w-0 flex-1")}
+                      className={cx(compactInputClass, "h-9 min-w-0 flex-1")}
                     />
                     <Button type="button" size="sm" variant="primary" disabled={!newSeries.trim()} onClick={createNewSeries}>Add</Button>
                     <Button type="button" size="sm" variant="ghost" onClick={() => setNewSeries(null)} aria-label="Cancel new series">Cancel</Button>
@@ -381,13 +513,13 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
                 )}
               </MetaRow>
               <MetaRow icon={<User className="size-4" />} label="Ministering" htmlFor="m-minister">
-                <input id="m-minister" value={meta.minister_name} onChange={(e) => field("minister_name", e.target.value)} placeholder="Who preached?" className={cx(inputClass, "h-8")} />
+                <input id="m-minister" value={meta.minister_name} onChange={(e) => field("minister_name", e.target.value)} placeholder="Who preached?" className={cx(compactInputClass, "h-9")} />
               </MetaRow>
               <MetaRow icon={<CalendarDays className="size-4" />} label="Date" htmlFor="m-date">
-                <input id="m-date" type="date" required value={meta.note_date} onChange={(e) => e.target.value && field("note_date", e.target.value)} className={cx(inputClass, "h-8")} />
+                <input id="m-date" type="date" required value={meta.note_date} onChange={(e) => e.target.value && field("note_date", e.target.value)} className={cx(compactInputClass, "h-9")} />
               </MetaRow>
               <MetaRow icon={<MapPin className="size-4" />} label="Location" htmlFor="m-location">
-                <input id="m-location" value={meta.location} onChange={(e) => field("location", e.target.value)} placeholder="Church or event" className={cx(inputClass, "h-8")} />
+                <input id="m-location" value={meta.location} onChange={(e) => field("location", e.target.value)} placeholder="Church or event" className={cx(compactInputClass, "h-9")} />
               </MetaRow>
             </>
           ) : (
@@ -401,27 +533,40 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
                     onBlur={commitPrimary}
                     placeholder="e.g. Romans 8"
                     aria-invalid={!!primaryError}
-                    className={cx(inputClass, "h-8")}
+                    className={cx(compactInputClass, "h-9")}
                   />
                   {primaryError ? <p className="mt-1 text-xs text-danger">{primaryError}</p> : null}
                 </div>
               </MetaRow>
               <MetaRow icon={<CalendarDays className="size-4" />} label="Date" htmlFor="m-date">
-                <input id="m-date" type="date" value={meta.note_date} onChange={(e) => e.target.value && field("note_date", e.target.value)} className={cx(inputClass, "h-8")} />
+                <input id="m-date" type="date" value={meta.note_date} onChange={(e) => e.target.value && field("note_date", e.target.value)} className={cx(compactInputClass, "h-9")} />
               </MetaRow>
               <MetaRow icon={<Layers className="size-4" />} label="Study topic" htmlFor="m-topic">
-                <input id="m-topic" value={meta.study_topic} onChange={(e) => field("study_topic", e.target.value)} placeholder="What's the theme?" className={cx(inputClass, "h-8")} />
+                <input id="m-topic" value={meta.study_topic} onChange={(e) => field("study_topic", e.target.value)} placeholder="What's the theme?" className={cx(compactInputClass, "h-9")} />
               </MetaRow>
             </>
           )}
         </div>
 
-        <TopicsField noteId={note.id} all={topics} initial={noteTopics} autoKey={save.savedAt?.getTime() ?? 0} />
+        {/* Tags are for study notes only (they help search). Sermons are organised by title and series. */}
+        {!isSermon ? <TopicsField noteId={note.id} all={topics} initial={noteTopics} autoKey={save.savedAt?.getTime() ?? 0} /> : null}
 
-        <div className="sticky top-14 z-20 -mx-1 mt-4 border-b border-line bg-bg/95 px-1 backdrop-blur md:top-0">
-          <Toolbar editor={editor}>
-            <PhotoImport editor={editor} />
-          </Toolbar>
+        <div ref={toolbarSentinel} aria-hidden className="h-px" />
+        <div
+          className={cx(
+            "sticky top-0 z-20 -mx-1 mt-3 border-b bg-paper px-1 transition-colors lg:flex lg:min-h-14 lg:items-center",
+            stuck ? "border-hairline" : "border-transparent max-lg:border-line",
+          )}
+        >
+          <div className="min-w-0 flex-1">
+            <Toolbar editor={editor}>
+              <PhotoImport editor={editor} />
+              <div className="ml-auto hidden h-13 shrink-0 items-center gap-3 pl-3 lg:mt-0 text-xs text-ink-secondary lg:flex">
+                <span className="tabular-nums" aria-label={`${words} words`}>{words.toLocaleString()} {words === 1 ? "word" : "words"}</span>
+                <SaveIndicator state={save.state} savedAt={save.savedAt} onRetry={() => save.flush()} />
+              </div>
+            </Toolbar>
+          </div>
         </div>
         <div
           className="pt-5"
@@ -431,15 +576,21 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
         </div>
       </article>
 
-      <ScripturePanel
-        noteId={note.id}
-        rows={rows}
-        liveKeys={liveKeys}
-        onRows={setRows}
-        onOpen={(key, anchor) => setOpen({ key, anchor })}
-      />
+      <div className="space-y-6 xl:sticky xl:top-6 xl:col-start-2 xl:row-span-3 xl:row-start-1 xl:max-h-[calc(100dvh-48px)] xl:self-start xl:overflow-y-auto">
+        {wide && open ? (
+          <PassagePopover docked refKey={open.key} anchor={null} onClose={() => setOpen(null)} source={sourceForPopover} />
+        ) : null}
+        <ScripturePanel
+          noteId={note.id}
+          rows={rows}
+          liveKeys={liveKeys}
+          activeKey={wide ? open?.key : undefined}
+          onRows={setRows}
+          onOpen={(key, anchor) => setOpen({ key, anchor })}
+        />
+      </div>
 
-      <div className="mt-6">
+      <div className="mt-6 xl:col-start-1">
         <AudioSection
           noteId={note.id}
           autoOpen={autoRecord}
@@ -460,11 +611,11 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
         />
       </div>
 
-      <div className="mt-6">
+      <div className="mt-6 xl:col-start-1">
         <NoteSummaryPanel noteId={note.id} isSermon={isSermon} autoKey={save.savedAt?.getTime() ?? 0} />
       </div>
 
-      {open ? <PassagePopover refKey={open.key} anchor={open.anchor} onClose={() => setOpen(null)} source={sourceForPopover} /> : null}
+      {open && !wide ? <PassagePopover refKey={open.key} anchor={open.anchor} onClose={() => setOpen(null)} source={sourceForPopover} /> : null}
 
       <ShareNoteDialog noteId={note.id} open={sharing} onClose={() => setSharing(false)} />
       <ConfirmDialog
@@ -497,6 +648,11 @@ function MetaRow({ icon, label, htmlFor, children }: { icon: React.ReactNode; la
     </div>
   );
 }
+
+const chipClass = "flex h-11 shrink-0 items-center gap-2 rounded-full bg-sunken px-4 text-[15px] font-medium";
+const chipInput = "min-w-0 bg-transparent placeholder:font-normal placeholder:text-ink-faint focus:outline-none";
+const formatLongDate = (d: string) =>
+  new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(d + "T00:00:00Z"));
 
 function SaveIndicator({ state, savedAt, onRetry }: { state: SaveState; savedAt: Date | null; onRetry: () => void }) {
   const base = "inline-flex items-center gap-1.5 text-xs";

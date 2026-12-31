@@ -67,12 +67,23 @@ export function AudioSection({
     };
   }, [session]);
 
+  // The toolbar's voice button opens the recorder here.
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const start = () => {
+      setOpen(true);
+      box.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    window.addEventListener("scriptr:record", start);
+    return () => window.removeEventListener("scriptr:record", start);
+  }, []);
+
   const count = recordings?.length ?? 0;
 
   return (
-    <section aria-labelledby="audio-h" className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+    <section ref={box} aria-labelledby="audio-h" className="rounded-xl bg-sunken p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id="audio-h" className="flex min-w-0 flex-1 items-center gap-2 font-serif text-xl">
+        <h2 id="audio-h" className="flex min-w-0 flex-1 items-center gap-2 font-semibold text-xl">
           <Mic className="size-4 shrink-0 text-accent" aria-hidden /> Recordings
           {count ? <span className="text-sm font-normal text-muted">({count})</span> : null}
         </h2>

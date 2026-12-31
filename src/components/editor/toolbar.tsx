@@ -2,7 +2,7 @@
 
 import type { Editor } from "@tiptap/react";
 import {
-  Bold, Heading1, Heading2, Heading3, Highlighter, Italic, Link2, List, ListChecks, ListOrdered, Quote, Redo2, Underline, Undo2,
+  BookMarked, Bold, Mic, Heading1, Heading2, Heading3, Highlighter, Italic, Link2, List, ListChecks, ListOrdered, Quote, Redo2, Underline, Undo2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, cx, inputClass } from "@/components/ui";
@@ -53,18 +53,21 @@ export function Toolbar({ editor, children }: { editor: Editor | null; children?
     { icon: Heading3, label: "Heading 3", key: `${mod}Alt+3`, active: editor.isActive("heading", { level: 3 }), run: () => editor.chain().focus().toggleHeading({ level: 3 }).run() },
     "sep",
     { icon: List, label: "Bulleted list", key: `${mod}Shift+8`, active: editor.isActive("bulletList"), run: () => editor.chain().focus().toggleBulletList().run() },
-    { icon: ListOrdered, label: "Numbered list", key: `${mod}Shift+7`, active: editor.isActive("orderedList"), run: () => editor.chain().focus().toggleOrderedList().run() },
-    { icon: ListChecks, label: "Checklist", key: `${mod}Shift+9`, active: editor.isActive("taskList"), run: () => editor.chain().focus().toggleTaskList().run() },
+    { icon: ListOrdered, label: "Numbered list", key: `${mod}Shift+9`, active: editor.isActive("orderedList"), run: () => editor.chain().focus().toggleOrderedList().run() },
+    { icon: ListChecks, label: "Checklist", key: `${mod}Shift+7`, active: editor.isActive("taskList"), run: () => editor.chain().focus().toggleTaskList().run() },
     { icon: Quote, label: "Quote", key: `${mod}Shift+B`, active: editor.isActive("blockquote"), run: () => editor.chain().focus().toggleBlockquote().run() },
-    { icon: Link2, label: "Link", key: `${mod}K`, active: editor.isActive("link"), run: () => promptLink(editor) },
+    { icon: Link2, label: "Link", key: `${mod}Shift+K`, active: editor.isActive("link"), run: () => promptLink(editor) },
+    "sep",
+    { icon: BookMarked, label: "Insert scripture", key: `${mod}K`, run: () => window.dispatchEvent(new CustomEvent("scriptr:add-scripture")) },
+    { icon: Mic, label: "Record the sermon", run: () => window.dispatchEvent(new CustomEvent("scriptr:record")) },
     "sep",
     { icon: Undo2, label: "Undo", key: `${mod}Z`, run: () => editor.chain().focus().undo().run(), disabled: !editor.can().undo() },
     { icon: Redo2, label: "Redo", key: `${mod}Shift+Z`, run: () => editor.chain().focus().redo().run(), disabled: !editor.can().redo() },
   ];
   return (
     <div>
-    <div className="flex items-center gap-1">
-    <div role="toolbar" aria-label="Formatting" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-1.5 [scrollbar-width:none]">
+    <div className="flex items-center gap-1 lg:items-start">
+    <div role="toolbar" aria-label="Formatting" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-2 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible">
       {items.map((it, i) =>
         it === "sep" ? (
           <span key={i} className="mx-1 h-5 w-px shrink-0 bg-line" aria-hidden />
@@ -79,8 +82,8 @@ export function Toolbar({ editor, children }: { editor: Editor | null; children?
             aria-label={it.label}
             title={it.key ? `${it.label} (${it.key})` : it.label}
             className={cx(
-              "grid size-8 shrink-0 place-items-center rounded-md disabled:opacity-30",
-              it.active ? "bg-accent-soft text-accent" : "text-ink-2 hover:bg-surface-2",
+              "grid size-9 shrink-0 place-items-center rounded-xl disabled:opacity-30",
+              it.active ? "bg-inverse text-on-inverse" : "text-ink-2 hover:bg-sunken",
             )}
           >
             <it.icon className="size-4" aria-hidden />

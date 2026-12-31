@@ -1,11 +1,13 @@
 import Link from "next/link";
+import { BackLink } from "@/components/ui";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
 import { requireUser } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
 import { NOTE_TYPE_LABEL, noteTitle, type TiptapDoc } from "@/lib/types";
 import { ReadOnlyNote } from "@/components/community/read-only-note";
+import { firstName } from "@/lib/community/names";
+import { Lock } from "lucide-react";
 
 export const metadata: Metadata = { title: "Shared note" };
 
@@ -44,17 +46,29 @@ export default async function SharedNotePage({ params }: { params: Promise<{ id:
   ].filter(Boolean);
 
   return (
-    <article className="mx-auto max-w-3xl">
-      <Link href={`/community/groups/${id}`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
-        <ChevronLeft className="size-4" /> {group.name}
-      </Link>
-      <header className="mt-3 border-b border-line pb-5">
-        <h1 className="font-serif text-3xl tracking-tight">{noteTitle(n)}</h1>
-        <p className="mt-2 text-sm text-ink-2">{meta.join(" · ")}</p>
-        <p className="mt-1 text-sm text-muted">
-          Shared by {n.is_mine ? "you" : n.author_name} on {formatDate(n.shared_at.slice(0, 10))}.
-          {n.is_mine ? <> <Link href={`/notes/${n.note_id}`} className="text-accent hover:underline">Edit your note</Link></> : " Read only."}
-        </p>
+    <article className="content-reading">
+      <BackLink href={`/community/groups/${id}`} label={group.name} />
+      <header className="mt-4 border-b border-line pb-6">
+        <p className="text-sm text-ink-secondary">{meta.join(" · ")}</p>
+        <h1 className="mt-1.5 text-[28px] leading-tight font-bold lg:text-[30px]">{noteTitle(n)}</h1>
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-surface px-4 py-3">
+          <Lock className="size-4 shrink-0 text-ink-secondary" aria-hidden />
+          <p className="min-w-0 flex-1 text-sm text-ink-secondary">
+            {n.is_mine ? (
+              <>You shared this with {group.name} on {formatDate(n.shared_at.slice(0, 10))}. You can unshare it at any time.</>
+            ) : (
+              <>
+                Shared by <span className="font-medium text-ink">{n.author_name}</span> on {formatDate(n.shared_at.slice(0, 10))}. Read only.{" "}
+                {firstName(n.author_name || "They")} can unshare this at any time.
+              </>
+            )}
+          </p>
+          {n.is_mine ? (
+            <Link href={`/notes/${n.note_id}`} className="inline-flex h-9 items-center rounded-xl bg-sunken px-3 text-sm font-medium hover:bg-sunken-hover">
+              Edit your note
+            </Link>
+          ) : null}
+        </div>
       </header>
       <div className="mt-6">
         <ReadOnlyNote content={n.content} />

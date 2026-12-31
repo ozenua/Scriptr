@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { challengeStatus, challengeWeeks, describeChallenge, rankStandings, scoreChallenge, type Challenge } from "./challenges";
+import { challengeStatus, challengeWeeks, describeChallenge, groupShare, scoreChallenge, type Challenge } from "./challenges";
 
 const base: Omit<Challenge, "kind" | "target"> = { id: "c", group_id: "g", title: "T", start_date: "2026-12-07", end_date: "2027-01-03", created_by: null };
 const d = (day: string, notes = 0) => ({ day, notes_created: notes });
@@ -38,15 +38,17 @@ describe("challenges", () => {
     expect(scoreChallenge(c, "u", [d("2026-12-08", 2), d("2026-12-09", 4)], "2026-12-28")).toMatchObject({ done: 5, complete: true });
   });
 
-  it("knows when it's running and ranks people", () => {
+  it("knows when it's running and averages the group without ranking", () => {
     expect(challengeStatus(base, "2026-12-01")).toBe("upcoming");
     expect(challengeStatus(base, "2026-12-10")).toBe("active");
     expect(challengeStatus(base, "2027-01-04")).toBe("finished");
-    const ranked = rankStandings([
-      { userId: "a", done: 1, needed: 4, complete: false },
-      { userId: "b", done: 4, needed: 4, complete: true },
-      { userId: "c", done: 3, needed: 4, complete: false },
-    ]).map((s) => s.userId);
-    expect(ranked).toEqual(["b", "c", "a"]);
+    expect(
+      groupShare([
+        { userId: "a", done: 1, needed: 4, complete: false },
+        { userId: "b", done: 5, needed: 4, complete: true },
+        { userId: "c", done: 3, needed: 4, complete: false },
+      ]),
+    ).toBe(67);
+    expect(groupShare([])).toBe(0);
   });
 });

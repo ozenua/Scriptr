@@ -25,7 +25,7 @@ export default function ForgotPassword() {
   if (sent)
     return (
       <div className="space-y-3">
-        <h1 className="font-serif text-2xl">Check your email</h1>
+        <h1>Check your email</h1>
         <p className="text-sm text-ink-2">If an account exists for that address, a reset link is on its way. The link expires after an hour.</p>
         <Link href="/login" className="text-sm text-accent hover:underline">Back to log in</Link>
       </div>
@@ -34,7 +34,7 @@ export default function ForgotPassword() {
   return (
     <form onSubmit={onSubmit} className="space-y-5">
       <div>
-        <h1 className="font-serif text-2xl">Reset your password</h1>
+        <h1>Reset your password</h1>
         <p className="mt-1 text-sm text-muted">We&apos;ll email you a secure link.</p>
       </div>
       {error ? <Alert tone="error">{error}</Alert> : null}

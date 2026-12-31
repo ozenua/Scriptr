@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { BookMarked, Pencil, Plus, RotateCcw, X } from "lucide-react";
 import { addNoteScripture, correctNoteScripture, removeNoteScripture, restoreNoteScripture } from "@/app/actions/notes";
 import { BOOK_ORDER } from "@/lib/scripture/books";
@@ -15,16 +15,29 @@ export function ScripturePanel({
   noteId,
   rows,
   liveKeys,
+  activeKey,
   onRows,
   onOpen,
 }: {
   noteId: string;
   rows: NoteScripture[];
   liveKeys: string[];
+  /** The passage shown in the docked panel, highlighted in the list. */
+  activeKey?: string;
   onRows: (r: NoteScripture[]) => void;
   onOpen: (key: string, anchor: DOMRect | null) => void;
 }) {
   const [adding, setAdding] = useState("");
+  const addInput = useRef<HTMLInputElement>(null);
+  // ⌘K from the editor or the toolbar's scripture button.
+  useEffect(() => {
+    const focus = () => {
+      addInput.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      addInput.current?.focus();
+    };
+    window.addEventListener("scriptr:add-scripture", focus);
+    return () => window.removeEventListener("scriptr:add-scripture", focus);
+  }, []);
   const [editing, setEditing] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +59,7 @@ export function ScripturePanel({
     });
 
   return (
-    <aside className="lg:sticky lg:top-6 lg:self-start" aria-labelledby="scriptures-heading">
+    <aside aria-labelledby="scriptures-heading">
       <h2 id="scriptures-heading" className="flex items-center gap-2 text-sm font-medium text-ink-2">
         <BookMarked className="size-4" aria-hidden /> Scriptures
         <span className="ml-auto text-xs font-normal text-muted">{items.length}</span>
@@ -73,9 +86,10 @@ export function ScripturePanel({
                   <button type="button" onClick={() => setEditing(null)} className="px-2 text-xs text-muted">Cancel</button>
                 </form>
               ) : (
-                <div className="flex items-center gap-1 rounded-md hover:bg-surface-2">
+                <div className={cx("flex items-center gap-1 rounded-xl hover:bg-sunken", activeKey === it.key && "bg-accent-soft")}>
                   <button
                     type="button"
+                    aria-current={activeKey === it.key ? "true" : undefined}
                     onClick={(e) => onOpen(it.key, e.currentTarget.getBoundingClientRect())}
                     className="min-w-0 flex-1 truncate px-2 py-1.5 text-left text-sm text-scripture"
                   >
@@ -124,8 +138,8 @@ export function ScripturePanel({
         }}
       >
         <label htmlFor="add-scripture" className="sr-only">Add a scripture without putting it in the text</label>
-        <input id="add-scripture" value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="Add a scripture…" className={cx(inputClass, "h-8")} />
-        <button type="submit" disabled={pending} aria-label="Add scripture" className="grid size-8 shrink-0 place-items-center rounded-md border border-line-strong hover:bg-surface-2">
+        <input id="add-scripture" ref={addInput} value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="Add a scripture…" className={cx(inputClass, "h-10 rounded-xl text-sm")} />
+        <button type="submit" disabled={pending} aria-label="Add scripture" className="grid size-10 shrink-0 place-items-center rounded-xl bg-sunken hover:bg-sunken-hover">
           <Plus className="size-4" />
         </button>
       </form>

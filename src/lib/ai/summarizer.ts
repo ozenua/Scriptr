@@ -19,7 +19,14 @@ export interface SummaryProvider {
   maxChars: number;
   /** False when its credentials aren't configured; it's skipped. */
   enabled: boolean;
-  complete(system: string, text: string): Promise<string>;
+  complete(system: string, text: string, opts?: CompleteOptions): Promise<string>;
+}
+
+export interface CompleteOptions {
+  /** Longest reply, in tokens. Summaries default to 500. */
+  maxTokens?: number;
+  /** Ask the provider for a JSON object, where it supports that. */
+  json?: boolean;
 }
 
 export interface SummaryResult {

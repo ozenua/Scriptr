@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildInput, seriesSummaryPrompt, type SourceNote } from "./prompt";
-import { isVerbatim, normalise, verifySeriesSummary, verifyTopicSuggestions } from "./verify";
+import { isVerbatim, normalise, stripIds, verifySeriesSummary, verifyTopicSuggestions } from "./verify";
 
 const note = (id: string, text: string, refs: SourceNote["refs"] = []): SourceNote => ({
   id, title: `Note ${id}`, type: "sermon", date: "2026-12-28", minister: "Pastor A", series: null, text, refs,
@@ -88,5 +88,16 @@ describe("verifyTopicSuggestions", () => {
       ["Love", null],
     ]);
     expect(out.rejected).toEqual(["fear"]);
+  });
+});
+
+describe("stripIds", () => {
+  it("removes internal ids from prose", () => {
+    expect(stripIds("The notes discuss serving in the church, referencing R1, R2, R3, R4, and R5.")).toBe("The notes discuss serving in the church.");
+    expect(stripIds("Grace runs through both sermons (S1, S2).")).toBe("Grace runs through both sermons.");
+    expect(stripIds("Prayer comes up again (see R4).")).toBe("Prayer comes up again.");
+  });
+  it("leaves ordinary words alone", () => {
+    expect(stripIds("Romans 8 and 1 Corinthians 13 shape the study.")).toBe("Romans 8 and 1 Corinthians 13 shape the study.");
   });
 });

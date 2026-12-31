@@ -5,7 +5,7 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import type { Badge } from "@/lib/progress/compute";
 import { markBadgesSeen } from "@/app/actions/progress";
-import { BadgeMedal } from "./progress-ui";
+import { BadgeMedal } from "./badge-coin";
 
 /** Announces badges earned since the user last looked, once each. */
 export function NewBadges({ badges, showLink = false }: { badges: Badge[]; showLink?: boolean }) {

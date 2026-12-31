@@ -38,10 +38,10 @@ export function ConfirmDialog({
         e.preventDefault();
         onCancel();
       }}
-      className="m-auto w-[min(92vw,420px)] rounded-xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/40"
+      className="anim-modal m-auto w-[min(calc(100vw-40px),420px)] rounded-xl bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/45"
     >
       <div className="p-5">
-        <h2 className="font-serif text-xl">{title}</h2>
+        <h2 className="font-semibold text-xl">{title}</h2>
         {body ? <div className="mt-2 text-sm text-ink-2">{body}</div> : null}
         {children}
       </div>

@@ -2,58 +2,171 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Paper & ink. Scripture chips are the one warm accent. */
+/*
+ * Scriptr tokens (web implementation PRD, 31 Dec 2026).
+ * The older names (bg, surface-2, muted, line, accent…) are kept as aliases so
+ * every existing screen picks up the new system; new work should prefer the
+ * PRD names (page, sunken, hairline, inverse, coral…).
+ */
 :root {
-  --bg: #f8f5ef;
-  --surface: #fffdf9;
-  --surface-2: #f1ece3;
-  --ink: #1f1b16;
-  --ink-2: #4a433a;
-  --muted: #776e62;
-  --line: #e4ddd1;
-  --line-strong: #d3cabb;
-  --accent: #7c2d2d;
-  --accent-ink: #fffaf5;
-  --accent-soft: #f3e4e0;
-  --scripture: #8a5a14;
-  --scripture-bg: #f6ebd5;
-  --scripture-line: #e8d3a8;
-  --ok: #3f6b3a;
+  /* surfaces */
+  --page: #f7f7f7;
+  --surface: #ffffff;
+  --sunken: #f2f2f2;
+  --sunken-hover: #e8e8e8;
+  --hairline: #ececec;
+  --paper: #ffffff;
+  --inverse: #17191c;
+  --on-inverse: #ffffff;
+  --slab: #17191c;
+  --slab-ink: #e6e6e8;
+  --slab-verse: #c79bff;
+
+  /* ink */
+  --ink: #000000;
+  --ink-body: #333333;
+  --ink-secondary: #5c6570;
+  --ink-faint: #737373;
+  --ink-disabled: #c0c0c0;
+
+  /* coral is the only interactive colour: fills use --coral, text uses --accent */
+  --coral: #ff7c50;
+  --coral-hover: #f5703f;
+  --on-coral: #17191c;
+  --accent: #c4421d;
+  --accent-ink: #ffffff;
+  --accent-soft: #fff1ec;
+
+  /* type markers, never interactive */
+  --study: #a150ff;
+  --study-tint: #f3edff;
+  --marker-blue: #02a6ff;
+  --marker-blue-tint: #e6f3ff;
+
+  /* status */
+  --ok: #1f7a4d;
+  --ok-tint: #e4f5ea;
   --warn: #9a6200;
-  --danger: #a3302a;
-  --heat-0: #ebe5da;
-  --heat-1: #e9cfa0;
-  --heat-2: #d9a75a;
-  --heat-3: #b9782a;
-  --heat-4: #8a5a14;
+  --danger: #c9301f;
+
+  /* aliases used across the existing screens */
+  --bg: var(--page);
+  --surface-2: var(--sunken);
+  --ink-2: var(--ink-body);
+  --muted: var(--ink-secondary);
+  --line: var(--hairline);
+  --line-strong: #dcdcdc;
+  /* form field edges: 3:1 against the surface they sit on */
+  --field-line: #949494;
+  --scripture: var(--accent);
+  --scripture-bg: var(--accent-soft);
+  --scripture-line: #ffd2c1;
+
+  --heat-0: #ececec;
+  --heat-1: #ffd9c9;
+  --heat-2: #ffb08f;
+  --heat-3: #ff7c50;
+  --heat-4: #c4421d;
+
+  /* badge coins: tint fill + ink stroke and glyph, per group */
+  --coin-showing-up-tint: #ffd9c9;
+  --coin-showing-up-ink: #c4421d;
+  --coin-consistency-tint: #ffe9cc;
+  --coin-consistency-ink: #b07d1f;
+  --coin-writing-tint: #e8d9ff;
+  --coin-writing-ink: #6f2fb8;
+  --coin-scripture-tint: #cfe9ff;
+  --coin-scripture-ink: #1763a8;
+  --coin-locked-tint: #e2e2e2;
+  --coin-locked-ink: #a3a3a3;
+  --shield-locked: #efefef;
 }
 
 .dark {
-  --bg: #14120f;
-  --surface: #1c1915;
-  --surface-2: #25211b;
-  --ink: #ede6da;
-  --ink-2: #cfc6b8;
-  --muted: #9c9283;
-  --line: #2f2a23;
-  --line-strong: #40392f;
-  --accent: #e0907f;
-  --accent-ink: #1a1210;
-  --accent-soft: #3a2420;
-  --scripture: #f0c77e;
-  --scripture-bg: #3a2d17;
-  --scripture-line: #5a4522;
-  --ok: #8fc283;
+  --page: #0f0f11;
+  --surface: #1e1e22;
+  --sunken: #2e2e33;
+  --sunken-hover: #3a3a40;
+  --hairline: #34343b;
+  --paper: #0f0f11;
+  --inverse: #f2f2f2;
+  --on-inverse: #17191c;
+  /* the passage slab is deliberately not inverted */
+  --slab: #232327;
+  --slab-ink: #d6d6da;
+  --slab-verse: #c79bff;
+
+  --ink: #f3f3f3;
+  --ink-body: #c6c6c8;
+  --ink-secondary: #9ba1a9;
+  --ink-faint: #8e8e95;
+  --ink-disabled: #66666d;
+
+  --coral: #ff8f67;
+  --coral-hover: #ff9d7a;
+  --on-coral: #17191c;
+  --accent: #ff9470;
+  --accent-ink: #17191c;
+  --accent-soft: #3a2219;
+
+  --study: #b57bff;
+  --study-tint: #241d33;
+  --marker-blue: #4cb8ff;
+  --marker-blue-tint: #152836;
+
+  --ok: #6fcf97;
+  --ok-tint: #17291f;
   --warn: #e5b45c;
-  --danger: #f08a80;
-  --heat-0: #24201a;
-  --heat-1: #4a3a1e;
-  --heat-2: #7a5a24;
-  --heat-3: #b78535;
-  --heat-4: #f0c77e;
+  --danger: #ff6b5e;
+
+  --line-strong: #46464e;
+  --field-line: #6e6e77;
+  --scripture-line: #5a3324;
+
+  --heat-0: #2a2a2e;
+  --heat-1: #4a2a1e;
+  --heat-2: #7a3d26;
+  --heat-3: #c4572f;
+  --heat-4: #ff8f67;
+
+  /* coins go deep instead of pastel so they don't glare on dark cards */
+  --coin-showing-up-tint: #4a2a1e;
+  --coin-showing-up-ink: #ff9470;
+  --coin-consistency-tint: #3d3016;
+  --coin-consistency-ink: #e8b85e;
+  --coin-writing-tint: #30234a;
+  --coin-writing-ink: #c49cff;
+  --coin-scripture-tint: #15304a;
+  --coin-scripture-ink: #6cc0ff;
+  --coin-locked-tint: #2e2e33;
+  --coin-locked-ink: #6e6e77;
+  --shield-locked: #26262b;
 }
 
 @theme inline {
+  --color-page: var(--page);
+  --color-sunken: var(--sunken);
+  --color-sunken-hover: var(--sunken-hover);
+  --color-hairline: var(--hairline);
+  --color-paper: var(--paper);
+  --color-inverse: var(--inverse);
+  --color-on-inverse: var(--on-inverse);
+  --color-slab: var(--slab);
+  --color-slab-ink: var(--slab-ink);
+  --color-slab-verse: var(--slab-verse);
+  --color-ink-body: var(--ink-body);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-faint: var(--ink-faint);
+  --color-ink-disabled: var(--ink-disabled);
+  --color-coral: var(--coral);
+  --color-coral-hover: var(--coral-hover);
+  --color-on-coral: var(--on-coral);
+  --color-study: var(--study);
+  --color-study-tint: var(--study-tint);
+  --color-marker-blue: var(--marker-blue);
+  --color-marker-blue-tint: var(--marker-blue-tint);
+  --color-ok-tint: var(--ok-tint);
+
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
@@ -62,6 +175,7 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
+  --color-field-line: var(--field-line);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
@@ -71,24 +185,55 @@
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
+
+  --font-sans: var(--font-rethink), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-rethink), ui-sans-serif, system-ui, sans-serif;
+
+  /* shape: buttons and fields 16, cards 24 */
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-2xl: 28px;
+  --radius-3xl: 36px;
+}
+
+/* The editor is the one screen whose page is paper white (PRD 1.2). */
+body:has(.paper-page) { background: var(--paper); }
+
+/* ---------- Content widths (PRD: two widths, not one) ---------- */
+.content-index,
+.content-reading {
+  width: 100%;
+  margin-inline: auto;
+}
+@media (min-width: 640px) {
+  .content-index,
+  .content-reading { max-width: 600px; }
+}
+@media (min-width: 1024px) {
+  .content-index { max-width: 1040px; }
+  .content-reading { max-width: 720px; }
+}
+@media (min-width: 1280px) {
+  .content-index { max-width: 1120px; }
+  .content-reading { max-width: 760px; }
 }
 
 html {
   -webkit-text-size-adjust: 100%;
 }
 body {
-  background: var(--bg);
+  background: var(--page);
   color: var(--ink);
   font-family: var(--font-sans);
+  letter-spacing: -0.02em;
+  line-height: 1.4;
   -webkit-font-smoothing: antialiased;
 }
 
 :where(a, button, input, select, textarea, summary, label, [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 4px;
 }
 
 ::selection {
@@ -97,7 +242,7 @@ body {
 
 /* ---------- Editor ---------- */
 .note-editor {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   color: var(--ink);
   font-size: var(--editor-size, 1.125rem);
   line-height: var(--editor-leading, 1.75);
@@ -110,10 +255,10 @@ body {
 .note-editor h1,
 .note-editor h2,
 .note-editor h3 {
-  font-family: var(--font-serif);
-  font-weight: 600;
+  font-family: var(--font-sans);
+  font-weight: 700;
   line-height: 1.25;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   margin-top: 1.4em;
 }
 .note-editor h1 { font-size: 1.6em; }
@@ -172,7 +317,7 @@ body {
 }
 .scripture-full {
   display: block;
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 0.92em;
   color: var(--ink-2);
   border-left: 2px solid var(--scripture-line);
@@ -182,6 +327,51 @@ body {
   user-select: none;
 }
 
+/* ---------- Drawer: bottom sheet below 1024, right drawer from 1024 ---------- */
+dialog.drawer {
+  position: fixed;
+  inset: auto 0 0 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 92dvh;
+  border-radius: 36px 36px 0 0;
+  box-shadow: 0 -8px 40px rgb(0 0 0 / 0.12);
+}
+dialog.drawer::backdrop { background: rgb(0 0 0 / 0.45); }
+@media (min-width: 1024px) {
+  dialog.drawer {
+    inset: 0 0 0 auto;
+    width: 480px;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 28px 0 0 28px;
+    border-left: 1px solid var(--hairline);
+  }
+}
+/* The page behind an open overlay does not scroll. */
+html:has(dialog[open]) { overflow: hidden; }
+
+/* ---------- Motion (PRD: only when motion is welcome) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .anim-modal[open] { animation: modal-in 160ms ease-out; }
+  .anim-modal[open]::backdrop { animation: fade-in 200ms linear; }
+  .anim-menu { animation: menu-in 160ms cubic-bezier(.32,.72,0,1); }
+  dialog.drawer[open] { animation: sheet-up 240ms cubic-bezier(.32,.72,0,1); }
+  dialog.drawer[open]::backdrop { animation: fade-in 200ms linear; }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+  dialog.drawer[open] { animation: drawer-in 220ms cubic-bezier(.32,.72,0,1); }
+}
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes drawer-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes modal-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: scale(1); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes menu-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; animation: none !important; }
+  *, *::before, *::after { transition-duration: 100ms !important; animation: none !important; }
+  dialog[open], dialog[open]::backdrop { animation: fade-in 100ms linear !important; }
 }

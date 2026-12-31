@@ -24,12 +24,12 @@ export function CreateGroupForm() {
     >
       {error ? <Alert tone="error">{error}</Alert> : null}
       <Field label="Group name" htmlFor="group-name">
-        <Input id="group-name" name="name" maxLength={80} placeholder="e.g. Tuesday Bible study" required />
+        <Input id="group-name" name="name" autoFocus maxLength={80} placeholder="e.g. Tuesday Bible study" required />
       </Field>
       <Field label="What's it for?" htmlFor="group-desc" hint="Optional. Members see this.">
         <Textarea id="group-desc" name="description" rows={2} maxLength={500} />
       </Field>
-      <Button type="submit" variant="primary" disabled={busy}>{busy ? "Creating…" : "Create group"}</Button>
+      <Button type="submit" variant="primary" disabled={busy} className="w-full">{busy ? "Creating…" : "Create group"}</Button>
     </form>
   );
 }
@@ -54,7 +54,7 @@ export function JoinGroupForm() {
         });
       }}
     >
-      <label htmlFor="join-code" className="text-sm font-medium text-ink-2">Have an invite? Paste the link or code</label>
+      <label htmlFor="join-code" className="sr-only">Invite link or code</label>
       <div className="flex gap-2">
         <Input id="join-code" name="code" placeholder="Group code or link" autoComplete="off" />
         <Button type="submit" disabled={busy}>Join</Button>

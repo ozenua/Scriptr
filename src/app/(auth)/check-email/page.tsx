@@ -6,7 +6,7 @@ export default async function CheckEmail({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-4 text-center">
       <MailCheck className="mx-auto size-8 text-accent" aria-hidden />
-      <h1 className="font-serif text-2xl">Check your email</h1>
+      <h1>Check your email</h1>
       <p className="text-sm text-ink-2">
         We sent a link to {email ? <strong>{email}</strong> : "your inbox"}. Open it on this device to finish setting up your
         account.

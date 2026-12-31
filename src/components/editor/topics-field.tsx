@@ -31,10 +31,10 @@ export function TopicsField({ noteId, all, initial, autoKey }: { noteId: string;
       <Tag className="size-4 text-muted" aria-hidden />
       {topics.map((t) => (
         <span key={t.id} className="inline-flex items-center gap-1 rounded-full border border-line bg-surface py-0.5 pr-1 pl-2.5 text-xs">
-          <Link href={`/topics/${t.id}`} className="hover:underline">{t.name}</Link>
+          <Link href={`/search?topic=${t.id}`} className="hover:underline" title={`Find study notes tagged ${t.name}`}>{t.name}</Link>
           <button
             type="button"
-            aria-label={`Remove topic ${t.name}`}
+            aria-label={`Remove tag ${t.name}`}
             onClick={() => {
               setTopics((ts) => ts.filter((x) => x.id !== t.id));
               start(() => removeTopicFromNote(noteId, t.id));
@@ -45,7 +45,7 @@ export function TopicsField({ noteId, all, initial, autoKey }: { noteId: string;
           </button>
         </span>
       ))}
-      <label htmlFor={`${listId}-input`} className="sr-only">Add a topic</label>
+      <label htmlFor={`${listId}-input`} className="sr-only">Add a tag</label>
       <input
         id={`${listId}-input`}
         list={listId}
@@ -58,7 +58,7 @@ export function TopicsField({ noteId, all, initial, autoKey }: { noteId: string;
           }
         }}
         onBlur={() => value.trim() && add(value)}
-        placeholder={topics.length ? "Add topic" : "Add topics, e.g. Faith, Prayer"}
+        placeholder={topics.length ? "Add tag" : "Add tags, e.g. Faith, Prayer"}
         className="h-7 min-w-36 flex-1 bg-transparent text-sm placeholder:text-muted focus:outline-none"
       />
       <datalist id={listId}>
@@ -103,7 +103,7 @@ function Suggestions({
           className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-surface-2 hover:text-ink disabled:opacity-60"
         >
           {s.running ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Sparkles className="size-3" aria-hidden />}
-          {s.running ? "Finding topics…" : "Suggest topics"}
+          {s.running ? "Finding tags…" : "Suggest tags"}
         </button>
         {!s.running && (s.error || (s.insight?.status === "failed" && s.insight.error)) ? (
           <span className="text-danger">{s.error ?? s.insight?.error}</span>
@@ -112,7 +112,7 @@ function Suggestions({
     );
 
   return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-1.5" aria-label="Suggested topics">
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5" aria-label="Suggested tags">
       <span className="inline-flex items-center gap-1 text-xs text-muted">
         <Sparkles className="size-3 text-accent" aria-hidden /> Suggested
       </span>
@@ -120,7 +120,7 @@ function Suggestions({
         <span key={t.name} title={t.reason} className="inline-flex items-center rounded-full border border-dashed border-line-strong text-xs">
           <button
             type="button"
-            aria-label={`Add suggested topic ${t.name}`}
+            aria-label={`Add suggested tag ${t.name}`}
             onClick={() => {
               drop(t.name);
               start(async () => onAccept(await acceptSuggestedTopic(noteId, t.name)));
@@ -131,7 +131,7 @@ function Suggestions({
           </button>
           <button
             type="button"
-            aria-label={`Dismiss suggested topic ${t.name}`}
+            aria-label={`Dismiss suggested tag ${t.name}`}
             onClick={() => {
               drop(t.name);
               start(() => rejectSuggestedTopic(noteId, t.name));

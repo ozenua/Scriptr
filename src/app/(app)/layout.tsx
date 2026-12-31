@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/supabase/server";
 import { PrefsProvider, DEFAULT_PREFS } from "@/components/prefs";
-import { MobileBars, Sidebar } from "@/components/shell/nav";
+import { BottomBar, GlobalShortcuts, Rail } from "@/components/shell/nav";
 import type { Preferences } from "@/lib/types";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -13,12 +13,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <PrefsProvider initial={merged}>
-      <div className="flex min-h-dvh">
-        <Sidebar name={profile?.full_name ?? ""} />
-        <div className="min-w-0 flex-1">
-          <MobileBars />
-          <main className="mx-auto w-full max-w-5xl px-4 pt-6 pb-28 sm:px-8 md:pt-10 md:pb-16">{children}</main>
-        </div>
+      <div className="min-h-dvh lg:pl-60 xl:pl-70">
+        <Rail name={profile?.full_name ?? ""} />
+        {/* Gutters 20 / 32 / 48; the bottom padding keeps the last card clear of the pill and FAB. */}
+        <main className="px-5 pt-6 pb-[calc(124px+env(safe-area-inset-bottom))] sm:px-8 sm:pt-8 lg:px-12 lg:pt-10 lg:pb-16">
+          <div className="content-index">{children}</div>
+        </main>
+        <BottomBar />
+        <GlobalShortcuts />
       </div>
     </PrefsProvider>
   );

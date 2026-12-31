@@ -14,12 +14,12 @@ export default function Landing() {
 
       <section className="grid flex-1 items-center gap-12 py-12 md:grid-cols-[1.1fr_1fr]">
         <div>
-          <h1 className="font-serif text-4xl leading-[1.1] tracking-tight sm:text-5xl">
+          <h1 className="font-semibold text-4xl leading-[1.1] tracking-tight sm:text-5xl">
             Everything you learn,<br />easy to find again.
           </h1>
           <p className="mt-5 max-w-md text-lg text-ink-2">
-            Take sermon and Bible study notes. Scriptr spots every reference as you write, files teachings into series and
-            topics, and keeps a quiet record of your study over time.
+            Take sermon and Bible study notes. Scriptr spots every reference as you write, files sermons into series, and
+            keeps a quiet record of your study over time.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/signup" className="rounded-md bg-accent px-5 py-3 font-medium text-accent-ink hover:opacity-90">Create a free account</Link>
@@ -29,9 +29,9 @@ export default function Landing() {
 
         <div aria-hidden className="rounded-xl border border-line bg-surface p-6 shadow-[0_1px_0_var(--line),0_20px_40px_-24px_rgba(60,40,20,0.35)]">
           <p className="text-xs font-medium tracking-wide text-muted uppercase">Sermon · Sun 21 Dec</p>
-          <p className="mt-1 font-serif text-2xl">The Walk of Faith</p>
+          <p className="mt-1 font-semibold text-2xl">The Walk of Faith</p>
           <p className="mt-1 text-sm text-muted">Faith series · Pastor Ade</p>
-          <div className="mt-5 space-y-3 font-serif text-[1.05rem] leading-relaxed text-ink-2">
+          <div className="mt-5 space-y-3 font-semibold text-[1.05rem] leading-relaxed text-ink-2">
             <p>
               Faith is the substance of things hoped for (<span className="scripture-ref">Hebrews 11:1</span>). Abraham went
               out not knowing where he was going.
@@ -47,7 +47,7 @@ export default function Landing() {
       <section className="grid gap-6 border-t border-line py-12 sm:grid-cols-2 lg:grid-cols-4">
         {[
           [BookOpen, "Scripture aware", "References become links to the passage, in your preferred translation."],
-          [Layers, "Series & topics", "Group sermons into series and gather teachings by topic."],
+          [Layers, "Series & tags", "Group sermons into series, and tag study notes so you can find them later."],
           [CalendarDays, "Study timeline", "A calm calendar of the days you studied. No streaks or scores."],
           [Search, "Find it again", "Search titles, notes, ministers and passages in one place."],
         ].map(([Icon, title, body]) => {
@@ -67,7 +67,7 @@ export default function Landing() {
 
 function Logo() {
   return (
-    <span className="flex items-center gap-2 font-serif text-xl font-semibold tracking-tight">
+    <span className="flex items-center gap-2 font-bold text-xl tracking-tight">
       <span className="grid size-7 place-items-center rounded-md bg-accent text-accent-ink text-sm">S</span>
       Scriptr
     </span>

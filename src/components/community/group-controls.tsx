@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Field, Input, Textarea, cx, inputClass } from "@/components/ui";
 import { ConfirmDialog } from "@/components/confirm";
+import { useCloseDrawer } from "@/components/drawer";
 import {
   createChallenge,
   deleteChallenge,
@@ -27,8 +28,9 @@ function useAction() {
       setError(null);
       const r = await fn();
       if (r && "error" in r) return setError((r as { error: string }).error);
-      after?.();
+      // Refresh first: \`after\` may close a drawer, which unmounts this form.
       router.refresh();
+      after?.();
     });
   return { busy, error, run, router };
 }
@@ -65,21 +67,25 @@ export function ChallengeForm({ groupId, today }: { groupId: string; today: stri
   const [end, setEnd] = useState(addDays(today, 27));
   const [title, setTitle] = useState("");
   const { busy, error, run } = useAction();
+  const close = useCloseDrawer();
   const preview = end >= start ? describeChallenge({ kind, target, start_date: start, end_date: end }) : "";
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => createChallenge(groupId, { title: title || preview, kind, target, start, end }), () => setTitle(""));
+        run(() => createChallenge(groupId, { title: title || preview, kind, target, start, end }), () => {
+          setTitle("");
+          close();
+        });
       }}
     >
       {error ? <Alert tone="error">{error}</Alert> : null}
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium text-ink-2">Kind of challenge</legend>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2">
           {KINDS.map((k) => (
-            <label key={k.kind} className={cx("cursor-pointer rounded-lg border p-3 text-sm", kind === k.kind ? "border-accent bg-accent-soft/40" : "border-line hover:bg-surface-2/50")}>
+            <label key={k.kind} className={cx("cursor-pointer rounded-2xl border p-4 text-sm", kind === k.kind ? "border-accent bg-accent-soft" : "border-line hover:bg-sunken")}>
               <input
                 type="radio"
                 name="kind"
@@ -97,7 +103,7 @@ export function ChallengeForm({ groupId, today }: { groupId: string; today: stri
           ))}
         </div>
       </fieldset>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
         <Field label={kind === "weekly_days" ? "Days a week" : kind === "active_days" ? "Days" : "Notes"} htmlFor="ch-target">
           {kind === "weekly_days" ? (
             <select id="ch-target" className={inputClass} value={target} onChange={(e) => setTarget(Number(e.target.value))}>
@@ -117,7 +123,7 @@ export function ChallengeForm({ groupId, today }: { groupId: string; today: stri
       <Field label="Name" htmlFor="ch-title" hint={preview ? `Leave blank to use “${preview}”.` : undefined}>
         <Input id="ch-title" value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} placeholder={preview} />
       </Field>
-      <Button type="submit" variant="primary" disabled={busy}>{busy ? "Starting…" : "Start challenge"}</Button>
+      <Button type="submit" variant="primary" disabled={busy} className="w-full">{busy ? "Starting…" : "Start challenge"}</Button>
     </form>
   );
 }

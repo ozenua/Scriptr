@@ -66,23 +66,39 @@ export async function loadCommunity(supabase: SupabaseClient, userId: string) {
     .filter((g) => g.id)
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const [progress, counts] = await Promise.all([
-    peopleProgress(supabase, accepted.map((f) => f.id)),
+  // Members (join order) and the current challenge for each group.
+  const [peopleLists, challengeRes] = await Promise.all([
+    Promise.all(groups.map((g) => supabase.rpc("group_people", { g: g.id }))),
     groups.length
-      ? supabase.from("group_members").select("group_id").in("group_id", groups.map((g) => g.id))
-      : Promise.resolve({ data: [] as { group_id: string }[] }),
+      ? supabase
+          .from("group_challenges")
+          .select("id, group_id, title, kind, target, start_date, end_date, created_by")
+          .in("group_id", groups.map((g) => g.id))
+          .order("start_date", { ascending: true })
+      : Promise.resolve({ data: [] as Challenge[] }),
   ]);
-  const memberCount = new Map<string, number>();
-  for (const r of counts.data ?? []) memberCount.set(r.group_id, (memberCount.get(r.group_id) ?? 0) + 1);
+  const membersOf = new Map<string, GroupMember[]>();
+  groups.forEach((g, i) => membersOf.set(g.id, toMembers(peopleLists[i])));
+  const everyone = new Set<string>(accepted.map((f) => f.id));
+  for (const list of membersOf.values()) for (const m of list) everyone.add(m.user_id);
+  const progress = await peopleProgress(supabase, [...everyone]);
 
   return {
     friends: accepted,
     incoming: friends.filter((f) => f.status === "incoming"),
     outgoing: friends.filter((f) => f.status === "requested"),
     progress,
-    groups: groups.map((g) => ({ ...g, members: memberCount.get(g.id) ?? 1 })),
+    groups: groups.map((g) => ({ ...g, people: membersOf.get(g.id) ?? [], members: membersOf.get(g.id)?.length || 1 })),
+    challenges: (challengeRes.data ?? []) as Challenge[],
     profile: profileRes.data as { friend_code: string; phone: string | null; find_by_email: boolean; find_by_phone: boolean } | null,
   };
+}
+
+/** Members in the order they joined: never sorted by progress. */
+function toMembers(r: { data: unknown; error: { message: string } | null }) {
+  return rpcRows<Omit<GroupMember, "id"> & { full_name: string }>(r)
+    .map((m) => ({ ...m, id: m.user_id }) as GroupMember)
+    .sort((a, b) => (a.joined_at < b.joined_at ? -1 : a.joined_at > b.joined_at ? 1 : 0));
 }
 
 export interface GroupMember extends Person {
@@ -111,7 +127,7 @@ export async function loadGroup(supabase: SupabaseClient, groupId: string) {
     supabase.from("group_challenges").select("id, group_id, title, kind, target, start_date, end_date, created_by").eq("group_id", groupId).order("end_date", { ascending: false }),
     supabase.rpc("group_shared_notes", { g: groupId }),
   ]);
-  const members = rpcRows<Omit<GroupMember, "id"> & { full_name: string }>(peopleRes).map((m) => ({ ...m, id: m.user_id })) as GroupMember[];
+  const members = toMembers(peopleRes);
   const progress = await peopleProgress(supabase, members.map((m) => m.user_id));
   return {
     group: group as { id: string; name: string; description: string; owner_id: string; invite_code: string; created_at: string },

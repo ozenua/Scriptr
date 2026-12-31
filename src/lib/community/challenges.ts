@@ -86,6 +86,12 @@ export function scoreChallenge(c: Challenge, userId: string, days: DayCounts[], 
 }
 
 /** Everyone's standing, furthest along first; ties keep the given order. */
-export function rankStandings(standings: Standing[]) {
-  return [...standings].sort((a, b) => Number(b.complete) - Number(a.complete) || b.done / b.needed - a.done / a.needed);
+/**
+ * How far the group is, together: the average of each member's share of the goal.
+ * Nobody is ranked, so this is the only number that combines people.
+ */
+export function groupShare(standings: Standing[]) {
+  if (!standings.length) return 0;
+  const sum = standings.reduce((t, s) => t + Math.min(1, s.needed ? s.done / s.needed : 0), 0);
+  return Math.round((sum / standings.length) * 100);
 }

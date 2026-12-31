@@ -32,7 +32,7 @@ export default async function SeriesPage() {
                 </div>
               )}
               <div className="p-4">
-                <h2 className="font-serif text-lg group-hover:text-accent">{s.title}</h2>
+                <h2 className="font-semibold text-lg group-hover:text-accent">{s.title}</h2>
                 <p className="mt-0.5 text-sm text-muted">
                   {plural(s.count, "sermon")}
                   {s.start_date ? ` · ${formatDate(s.start_date, { month: "short", year: "numeric" })}` : ""}

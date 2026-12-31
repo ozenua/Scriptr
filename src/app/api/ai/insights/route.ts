@@ -10,7 +10,7 @@ import type { InsightScope } from "@/lib/ai/schema";
  */
 export const maxDuration = 300;
 
-const SCOPES: InsightScope[] = ["note_summary", "note_topics", "series", "topic"];
+const SCOPES: InsightScope[] = ["note_summary", "note_topics", "series"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function parse(scope: unknown, targetId: unknown) {

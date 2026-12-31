@@ -98,6 +98,58 @@ export function PhotoImport({ editor }: { editor: Editor | null }) {
     }
   };
 
+  // On a laptop the camera is rarely useful: drop photos anywhere on the note, or paste them.
+  const [dragging, setDragging] = useState(false);
+  const addRef = useRef(add);
+  addRef.current = add;
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  useEffect(() => {
+    if (!editor) return;
+    const images = (dt: DataTransfer | null) =>
+      dt ? [...dt.files].filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name)) : [];
+    const hasFiles = (dt: DataTransfer | null) => !!dt && [...dt.types].includes("Files");
+    let depth = 0;
+    const enter = (e: DragEvent) => {
+      if (!hasFiles(e.dataTransfer) || stepRef.current !== "pick") return;
+      depth++;
+      setDragging(true);
+    };
+    const leave = () => {
+      depth = Math.max(0, depth - 1);
+      if (!depth) setDragging(false);
+    };
+    const over = (e: DragEvent) => {
+      if (hasFiles(e.dataTransfer)) e.preventDefault();
+    };
+    const drop = (e: DragEvent) => {
+      depth = 0;
+      setDragging(false);
+      const files = images(e.dataTransfer);
+      if (!files.length) return;
+      e.preventDefault();
+      if (stepRef.current === "pick") void addRef.current(e.dataTransfer!.files);
+    };
+    const paste = (e: ClipboardEvent) => {
+      const files = images(e.clipboardData);
+      if (!files.length || stepRef.current !== "pick") return;
+      e.preventDefault();
+      void addRef.current(e.clipboardData!.files);
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop);
+    window.addEventListener("paste", paste);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("drop", drop);
+      window.removeEventListener("paste", paste);
+    };
+  }, [editor]);
+
   const insert = () => {
     if (!editor) return;
     const nodes = textToNodes(text);
@@ -114,9 +166,9 @@ export function PhotoImport({ editor }: { editor: Editor | null }) {
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => input.current?.click()}
         disabled={!editor}
-        title="Add text from a photo of handwritten notes"
+        title="Add text from a photo of handwritten notes. You can also drop or paste photos onto the note."
         aria-label="Add from photo"
-        className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border-l border-line pr-2 pl-2.5 text-sm text-ink-2 hover:bg-surface-2 disabled:opacity-30"
+        className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl pr-2.5 pl-2.5 text-sm lg:mt-2 text-ink-2 hover:bg-sunken disabled:opacity-30"
       >
         <Camera className="size-4" aria-hidden />
         <span className="max-sm:hidden">From photo</span>
@@ -135,6 +187,15 @@ export function PhotoImport({ editor }: { editor: Editor | null }) {
         }}
       />
 
+      {dragging && !open ? (
+        <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-black/45 p-6" aria-hidden>
+          <div className="rounded-2xl bg-surface px-8 py-6 text-center shadow-2xl">
+            <ImagePlus className="mx-auto size-7 text-accent" />
+            <p className="mt-2 font-semibold">Drop photos of your notes</p>
+            <p className="text-sm text-muted">They&apos;re read into text you can check. Photos aren&apos;t saved.</p>
+          </div>
+        </div>
+      ) : null}
       <dialog
         ref={dialog}
         onCancel={(e) => {
@@ -142,10 +203,13 @@ export function PhotoImport({ editor }: { editor: Editor | null }) {
           reset();
         }}
         aria-labelledby="photo-import-title"
-        className="m-auto w-[min(94vw,640px)] rounded-xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/40"
+        className={cx(
+          "anim-modal m-auto w-[min(calc(100vw-40px),560px)] rounded-xl bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/45",
+          dragging && "ring-4 ring-coral",
+        )}
       >
         <div className="max-h-[75dvh] overflow-y-auto p-5">
-          <h2 id="photo-import-title" className="font-serif text-xl">
+          <h2 id="photo-import-title" className="font-semibold text-xl">
             {step === "review" ? "Check the text" : "Add from photos"}
           </h2>
 
@@ -168,6 +232,7 @@ export function PhotoImport({ editor }: { editor: Editor | null }) {
             <>
               <p className="mt-1 text-sm text-ink-2">
                 Pages are read in this order. Photos are only used to read the text and aren&apos;t saved.
+                <span className="max-lg:hidden"> Drop or paste more photos to add pages.</span>
               </p>
               <ul className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {photos.map((p, i) => (

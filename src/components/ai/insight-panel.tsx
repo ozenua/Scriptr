@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { AlertTriangle, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { Button, cx } from "@/components/ui";
 import type {
-  Insight, InsightScope, NoteSummary, SeriesSummary, SourcedItem, TopicSummary,
+  Insight, InsightScope, NoteSummary, SeriesSummary, SourcedItem,
 } from "@/lib/ai/schema";
 import { useInsight } from "./use-insight";
 
@@ -31,7 +31,7 @@ function Frame({
   return (
     <section aria-labelledby={`ai-${scope}-${targetId}`} className="rounded-xl border border-line bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id={`ai-${scope}-${targetId}`} className="flex min-w-0 flex-1 items-center gap-2 font-serif text-xl">
+        <h2 id={`ai-${scope}-${targetId}`} className="flex min-w-0 flex-1 items-center gap-2 font-semibold text-xl">
           <Sparkles className="size-4 shrink-0 text-accent" aria-hidden /> {title}
         </h2>
         {s.loaded && (
@@ -196,35 +196,6 @@ export function SeriesSummaryPanel({ seriesId, titles }: { seriesId: string; tit
             <Scriptures title="Key scriptures" items={s.key_scriptures} titles={titles} />
             <Items title="Important lessons" items={s.lessons} titles={titles} />
             <Items title="How the sermons connect" items={s.relationships} titles={titles} />
-            <Plain title="Reflection questions" items={s.reflection_questions} />
-          </>
-        );
-      }}
-    />
-  );
-}
-
-export function TopicSummaryPanel({ topicId, topicName, titles }: { topicId: string; topicName: string; titles: Titles }) {
-  return (
-    <Frame
-      title={`What your notes say about ${topicName}`}
-      scope="topic"
-      targetId={topicId}
-      empty="Generate a summary across the notes tagged with this topic. Every point links to the notes it came from."
-      render={(c) => {
-        const s = c as TopicSummary;
-        return (
-          <>
-            <Uncertain text={s.uncertainty} />
-            <div>
-              <H>Overview</H>
-              <p>
-                {s.overview.text}
-                <Sources ids={s.overview.sources} titles={titles} />
-              </p>
-            </div>
-            <Items title="Teachings" items={s.teachings} titles={titles} />
-            <Scriptures title="Scriptures" items={s.scriptures} titles={titles} />
             <Plain title="Reflection questions" items={s.reflection_questions} />
           </>
         );

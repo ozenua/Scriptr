@@ -23,23 +23,23 @@ export default async function FriendInvite({ params }: { params: Promise<{ code:
   }
   const name = p.full_name || "Your friend";
   return (
-    <div className="mx-auto max-w-md rounded-xl border border-line bg-surface p-6 text-center">
+    <div className="mx-auto mt-4 max-w-md rounded-[28px] bg-surface px-6 py-10 text-center sm:px-10">
       <div className="flex justify-center"><Avatar name={name} id={p.id} size={64} /></div>
       {p.relation === "self" ? (
         <>
-          <h1 className="mt-4 font-serif text-2xl">This is your invite link</h1>
-          <p className="mt-2 text-sm text-muted">Send it to friends so they can add you.</p>
+          <h1 className="mt-4 text-2xl font-bold">This is your invite link</h1>
+          <p className="mt-2 text-sm text-ink-secondary">Send it to friends so they can add you.</p>
           <Link href="/community" className="mt-4 inline-block text-accent hover:underline">Back to Community</Link>
         </>
       ) : p.relation === "friend" ? (
         <>
-          <h1 className="mt-4 font-serif text-2xl">You and {firstName(name)} are friends</h1>
+          <h1 className="mt-4 text-2xl font-bold">You and {firstName(name)} are friends</h1>
           <Link href="/community" className="mt-4 inline-block text-accent hover:underline">See your friends</Link>
         </>
       ) : (
         <>
-          <h1 className="mt-4 font-serif text-2xl">{name} invited you</h1>
-          <p className="mt-2 mb-5 text-sm text-muted">
+          <h1 className="mt-4 text-2xl font-bold">{name} invited you</h1>
+          <p className="mt-2 mb-5 text-sm text-ink-secondary">
             Become friends to encourage each other. You&apos;ll see each other&apos;s streaks, weekly progress and badges. Your notes stay private.
           </p>
           <AcceptInvite kind="friend" code={code} label={`Add ${firstName(name)} as a friend`} />

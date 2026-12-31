@@ -3,8 +3,8 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { Check, Users } from "lucide-react";
-import { ConfirmDialog } from "@/components/confirm";
-import { cx } from "@/components/ui";
+import { Drawer } from "@/components/drawer";
+import { Button, cx } from "@/components/ui";
 import { noteSharing, shareNote, unshareNote } from "@/app/actions/community";
 
 type G = { id: string; name: string; shared: boolean };
@@ -28,20 +28,18 @@ export function ShareNoteDialog({ noteId, open, onClose }: { noteId: string; ope
     });
 
   return (
-    <ConfirmDialog
+    <Drawer
       open={open}
+      onClose={onClose}
       title="Share with a group"
-      body="Members of a group you tick can read this note, including later edits. Untick to stop sharing at any time."
-      confirmLabel="Done"
-      tone="primary"
-      onConfirm={onClose}
-      onCancel={onClose}
+      description="Members of a group you tick can read this note, including later edits. Untick to stop sharing at any time."
+      footer={<Button variant="primary" className="w-full" onClick={onClose}>Done</Button>}
     >
-      <div className="mt-4 space-y-2">
+      <div className="space-y-2">
         {groups === null ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : groups.length ? (
-          <ul className="space-y-1.5">
+          <ul className="space-y-2">
             {groups.map((g) => (
               <li key={g.id}>
                 <button
@@ -51,8 +49,8 @@ export function ShareNoteDialog({ noteId, open, onClose }: { noteId: string; ope
                   disabled={busy}
                   onClick={() => toggle(g)}
                   className={cx(
-                    "flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm",
-                    g.shared ? "border-accent bg-accent-soft/40" : "border-line hover:bg-surface-2/50",
+                    "flex min-h-14 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left text-[15px]",
+                    g.shared ? "border-accent bg-accent-soft" : "border-line hover:bg-sunken",
                   )}
                 >
                   <span className={cx("grid size-5 place-items-center rounded border", g.shared ? "border-accent bg-accent text-accent-ink" : "border-line-strong")}>
@@ -73,6 +71,6 @@ export function ShareNoteDialog({ noteId, open, onClose }: { noteId: string; ope
         {busy ? <p className="text-sm text-muted" role="status">Saving…</p> : null}
         {error ? <p className="text-sm text-danger">{error}</p> : null}
       </div>
-    </ConfirmDialog>
+    </Drawer>
   );
 }

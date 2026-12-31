@@ -1,12 +1,12 @@
 /**
- * Checks Claude's output against the source material before it's stored
+ * Checks the model's output against the source material before it's stored
  * (PRD 13.6): unknown passages and unknown sources are dropped, and a
  * statement is only shown as a quotation if it really is in the notes.
  */
 import type { PromptInput } from "./prompt";
 import type {
   SeriesSummary, SeriesSummaryOut, SourcedItem,
-  TopicSuggestions, TopicSuggestionsOut, TopicSummary, TopicSummaryOut,
+  TopicSuggestions, TopicSuggestionsOut,
 } from "./schema";
 
 /** Lowercase, unify quotes/dashes, collapse whitespace. */
@@ -20,8 +20,22 @@ export function normalise(s: string) {
     .trim();
 }
 
+/**
+ * Removes internal ids ("S2", "R1, R3 and R5", "(see R4)") from prose. Ids belong
+ * in the sources / ref_id fields; readers never see them.
+ */
+export function stripIds(s: string) {
+  return s
+    .replace(/,?\s*\(?(?:\b(?:referencing|citing|see|in|from|per|via|as in)\s+)?(?:\b[RS]\d+\b(?:\s*(?:,|;|and|&)\s*)*)+\)?/g, "")
+    .replace(/\(\s*\)/g, "")
+    .replace(/\s+([.,;:!?])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+const prose = (s: string) => stripIds(s.trim());
+
 const stripQuotes = (s: string) => s.trim().replace(/^["'\u201C\u2018]+|["'\u201D\u2019]+$/g, "").trim();
-const clean = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean);
+const clean = (xs: string[]) => xs.map(prose).filter(Boolean);
 
 export function isVerbatim(statement: string, corpus: string) {
   const q = normalise(stripQuotes(statement)).replace(/[.!?,;:]+$/, "");
@@ -53,14 +67,14 @@ export function verifyTopicSuggestions(
     if (!k || skip.has(k)) continue;
     skip.add(k);
     const match = byName.get(k);
-    topics.push({ name: match?.name ?? name, reason: t.reason.trim(), existingId: match?.id ?? null });
+    topics.push({ name: match?.name ?? name, reason: prose(t.reason), existingId: match?.id ?? null });
     if (topics.length === 4) break;
   }
   return { topics, rejected };
 }
 
 function sourced(items: { text: string; sources: string[] }[], m: Map<string, string>): SourcedItem[] {
-  return items.map((i) => ({ text: i.text.trim(), sources: mapSources(i.sources, m) })).filter((i) => i.text);
+  return items.map((i) => ({ text: prose(i.text), sources: mapSources(i.sources, m) })).filter((i) => i.text);
 }
 
 function sourcedScriptures(
@@ -73,7 +87,7 @@ function sourcedScriptures(
     const r = refs.get(s.ref_id.trim().toUpperCase());
     if (!r || seen.has(r.key)) return [];
     seen.add(r.key);
-    return [{ ...r, why: s.why.trim(), sources: mapSources(s.sources, m) }];
+    return [{ ...r, why: prose(s.why), sources: mapSources(s.sources, m) }];
   });
 }
 
@@ -81,25 +95,14 @@ export function verifySeriesSummary(out: SeriesSummaryOut, input: PromptInput): 
   const m = sourceMap(input);
   const refs = refMap(input);
   return {
-    overview: { text: out.overview.trim(), sources: mapSources(out.overview_sources, m) },
+    overview: { text: prose(out.overview), sources: mapSources(out.overview_sources, m) },
     main_teachings: sourced(out.main_teachings, m),
     recurring_themes: sourced(out.recurring_themes, m),
     key_scriptures: sourcedScriptures(out.key_scriptures, refs, m),
     lessons: sourced(out.lessons, m),
     relationships: sourced(out.relationships, m),
     reflection_questions: clean(out.reflection_questions),
-    uncertainty: out.uncertainty?.trim() || null,
+    uncertainty: (out.uncertainty && prose(out.uncertainty)) || null,
   };
 }
 
-export function verifyTopicSummary(out: TopicSummaryOut, input: PromptInput): TopicSummary {
-  const m = sourceMap(input);
-  const refs = refMap(input);
-  return {
-    overview: { text: out.overview.trim(), sources: mapSources(out.overview_sources, m) },
-    teachings: sourced(out.teachings, m),
-    scriptures: sourcedScriptures(out.scriptures, refs, m),
-    reflection_questions: clean(out.reflection_questions),
-    uncertainty: out.uncertainty?.trim() || null,
-  };
-}

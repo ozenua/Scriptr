@@ -23,11 +23,11 @@ export default async function GroupInvite({ params }: { params: Promise<{ code: 
   }
   if (g.is_member) redirect(`/community/groups/${g.id}`);
   return (
-    <div className="mx-auto max-w-md rounded-xl border border-line bg-surface p-6 text-center">
+    <div className="mx-auto mt-4 max-w-md rounded-[28px] bg-surface px-6 py-10 text-center sm:px-10">
       <span className="mx-auto grid size-16 place-items-center rounded-full bg-accent-soft text-accent"><Users className="size-7" aria-hidden /></span>
-      <h1 className="mt-4 font-serif text-2xl">Join {g.name}</h1>
+      <h1 className="mt-4 text-2xl font-bold">Join {g.name}</h1>
       {g.description ? <p className="mt-2 text-ink-2">{g.description}</p> : null}
-      <p className="mt-2 mb-5 text-sm text-muted">
+      <p className="mt-2 mb-5 text-sm text-ink-secondary">
         {plural(Number(g.members), "member")}. Members see each other&apos;s streaks, weekly progress, badges and challenge standing. Your notes stay private unless you share one with the group.
       </p>
       <AcceptInvite kind="group" code={code} label="Join group" />

@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import Link from "next/link";
+import { Check, ChevronDown, Copy } from "lucide-react";
 import { usePrefs } from "@/components/prefs";
 import { loadPassage, loadVersions, resolveBible, type PassageResult, type Version } from "@/components/scripture/bible-client";
-import { cx, inputClass } from "@/components/ui";
 
-export function PassageView({ refKey }: { refKey: string }) {
+
+/** SCRIPTURES / passage (mobile design): title with the version pill, then the text on a dark card. */
+export function PassageView({ refKey, title, chapterKey }: { refKey: string; title: string; chapterKey: string | null }) {
   const { prefs } = usePrefs();
   const [bible, setBible] = useState<string | null>(null);
   const [versions, setVersions] = useState<Version[]>([]);
@@ -27,40 +29,44 @@ export function PassageView({ refKey }: { refKey: string }) {
     return () => { live = false; };
   }, [refKey, bible]);
 
+  const copy = async () => {
+    if (!data) return;
+    await navigator.clipboard.writeText(`${data.text.replace(/\s*\[\d+\]\s*/g, " ").trim()}\n— ${data.reference} (${data.abbreviation})`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
   return (
-    <section className="rounded-xl border border-line bg-surface">
-      <div className="flex items-center gap-2 border-b border-line px-5 py-3">
-        <span className="flex-1 text-sm text-muted">{data?.abbreviation ? `${data.abbreviation} translation` : "Passage"}</span>
-        <label htmlFor="pv-version" className="sr-only">Translation</label>
-        <select id="pv-version" value={bible ?? ""} onChange={(e) => setBible(e.target.value)} className={cx(inputClass, "h-8 w-auto py-0")} disabled={!versions.length}>
-          {versions.map((v) => <option key={v.id} value={v.id}>{v.abbreviation} · {v.name}</option>)}
-        </select>
-        <button
-          disabled={!data}
-          onClick={async () => {
-            if (!data) return;
-            await navigator.clipboard.writeText(`${data.text.replace(/\s*\[\d+\]\s*/g, " ").trim()}\n— ${data.reference} (${data.abbreviation})`);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          }}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm text-ink-2 hover:bg-surface-2 disabled:opacity-40"
-        >
-          {copied ? <Check className="size-4 text-ok" /> : <Copy className="size-4" />} {copied ? "Copied" : "Copy"}
-        </button>
+    <section className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-[28px] leading-tight font-bold">{title}</h1>
+        <label className="relative inline-flex h-9 shrink-0 items-center rounded-full bg-surface pr-8 pl-3 text-[13px] font-medium">
+          <span className="sr-only">Translation</span>
+          <select value={bible ?? ""} onChange={(e) => setBible(e.target.value)} disabled={!versions.length} className="max-w-28 appearance-none truncate bg-transparent focus:outline-none">
+            {versions.map((v) => <option key={v.id} value={v.id}>{v.abbreviation}</option>)}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-2.5 size-3.5 text-ink-secondary" aria-hidden />
+        </label>
       </div>
-      <div className="px-5 py-5">
+      <div className="rounded-[24px] bg-inverse p-5 text-on-inverse">
         {error ? (
           <p className="text-sm text-danger">{error}</p>
         ) : !data ? (
-          <div className="space-y-2">{[95, 100, 80, 90, 60].map((w, i) => <div key={i} className="h-4 animate-pulse rounded bg-surface-2" style={{ width: `${w}%` }} />)}</div>
+          <div className="space-y-2">{[95, 100, 80].map((w, i) => <div key={i} className="h-4 animate-pulse rounded bg-on-inverse/15" style={{ width: `${w}%` }} />)}</div>
         ) : (
-          <p className="max-w-prose font-serif text-lg leading-relaxed whitespace-pre-wrap">
+          <p className="max-w-prose text-[17px] leading-[1.55] whitespace-pre-wrap">
             {data.text.split(/(\[\d+\])/g).map((p, i) =>
-              /^\[\d+\]$/.test(p) ? <sup key={i} className="mr-0.5 font-sans text-[0.6em] font-medium text-scripture">{p.slice(1, -1)}</sup> : p,
+              /^\[\d+\]$/.test(p) ? <sup key={i} className="mr-0.5 text-[0.6em] font-medium text-coral">{p.slice(1, -1)}</sup> : p,
             )}
           </p>
         )}
-        {data?.copyright ? <p className="mt-4 text-xs text-muted">{data.copyright}</p> : null}
+        <div className="mt-4 flex items-center gap-4 text-[13px]">
+          <button type="button" disabled={!data} onClick={copy} className="inline-flex items-center gap-1.5 text-on-inverse/60 hover:text-on-inverse disabled:opacity-40">
+            {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />} {copied ? "Copied" : "Copy"}
+          </button>
+          {data?.copyright ? <span className="min-w-0 flex-1 truncate text-on-inverse/40">{data.copyright}</span> : <span className="flex-1" />}
+          {chapterKey ? <Link href={`/scriptures/${encodeURIComponent(chapterKey)}`} className="shrink-0 font-medium text-coral hover:underline">Read chapter</Link> : null}
+        </div>
       </div>
     </section>
   );

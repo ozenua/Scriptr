@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { createSeries, updateSeries } from "@/app/actions/series";
 import { Alert, Button, Field, Input, Textarea } from "@/components/ui";
+import { Drawer } from "@/components/drawer";
 import type { Series } from "@/lib/types";
 
 export function SeriesForm({ series, onDone, existingTitles = [] }: { series?: Series; onDone?: () => void; existingTitles?: string[] }) {
@@ -66,15 +67,20 @@ export function SeriesForm({ series, onDone, existingTitles = [] }: { series?: S
   );
 }
 
-export function NewSeriesPanel({ existingTitles }: { existingTitles: string[] }) {
+export function NewSeriesPanel({ existingTitles, trigger = "button" }: { existingTitles: string[]; trigger?: "button" | "link" }) {
   const [open, setOpen] = useState(false);
-  if (!open) return <Button variant="primary" onClick={() => setOpen(true)}>New series</Button>;
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={() => setOpen(false)}>
-      <div role="dialog" aria-label="New series" className="w-full max-w-md rounded-xl border border-line bg-surface p-5" onClick={(e) => e.stopPropagation()}>
-        <h2 className="mb-4 font-serif text-xl">New series</h2>
+    <>
+      {trigger === "link" ? (
+        <button type="button" onClick={() => setOpen(true)} className="mx-auto flex h-11 items-center gap-2 rounded-full px-4 text-[15px] text-ink-secondary hover:text-ink">
+          <span aria-hidden className="text-xl leading-none">+</span> Add a new series
+        </button>
+      ) : (
+        <Button variant="primary" onClick={() => setOpen(true)}>New series</Button>
+      )}
+      <Drawer open={open} onClose={() => setOpen(false)} title="New series" description="Group the sermons of one series or conference together.">
         <SeriesForm onDone={() => setOpen(false)} existingTitles={existingTitles} />
-      </div>
-    </div>
+      </Drawer>
+    </>
   );
 }

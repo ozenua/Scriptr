@@ -35,7 +35,7 @@ export default async function NotePage({
   if (note.deleted_at) {
     return (
       <div className="mx-auto max-w-lg py-16 text-center">
-        <h1 className="font-serif text-2xl">This note is in the trash</h1>
+        <h1 className="font-semibold text-2xl">This note is in the trash</h1>
         <p className="mt-2 text-muted">“{noteTitle(note)}” was moved to trash. Restore it to keep editing.</p>
         <div className="mt-6 flex justify-center gap-3">
           <RestoreButton id={note.id} />
@@ -47,8 +47,9 @@ export default async function NotePage({
 
   const [scriptures, topicsRes, noteTopicsRes, seriesRes] = await Promise.all([
     getNoteScriptures(supabase, id),
-    supabase.from("topics").select("id, name, description").order("name"),
-    supabase.from("note_topics").select("topics(id, name, description)").eq("note_id", id),
+    // Tags are for study notes only.
+    note.note_type === "study" ? supabase.from("topics").select("id, name, description").order("name") : { data: [] },
+    note.note_type === "study" ? supabase.from("note_topics").select("topics(id, name, description)").eq("note_id", id) : { data: [] },
     supabase.from("series").select("id, title").order("title"),
   ]);
   const noteTopics = (noteTopicsRes.data ?? [])
@@ -56,14 +57,16 @@ export default async function NotePage({
     .filter((t): t is Topic => !!t);
 
   return (
-    <NoteEditor
-      key={note.id}
-      note={note}
-      scriptures={scriptures}
-      topics={(topicsRes.data ?? []) as Topic[]}
-      noteTopics={noteTopics}
-      series={seriesRes.data ?? []}
-      autoRecord={record === "1"}
-    />
+    <div className="paper-page">
+      <NoteEditor
+        key={note.id}
+        note={note}
+        scriptures={scriptures}
+        topics={(topicsRes.data ?? []) as Topic[]}
+        noteTopics={noteTopics}
+        series={seriesRes.data ?? []}
+        autoRecord={record === "1"}
+      />
+    </div>
   );
 }

@@ -1,14 +1,14 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/supabase/server";
-import { noteCards, scripturesForNotes, topicsForNotes } from "@/lib/queries";
+import { noteCards, scripturesForNotes } from "@/lib/queries";
 import { touchSeries } from "@/app/actions/series";
 import { ScriptureChip } from "@/components/scripture/scripture-chip";
-import { NoteGrid } from "@/components/note-card";
 import { formatDate, plural } from "@/lib/format";
 import type { Series } from "@/lib/types";
 import { SeriesManager } from "./manager";
-import Link from "next/link";
+import { BackLink } from "@/components/ui";
 import { noteTitle } from "@/lib/types";
 import { SeriesSummaryPanel } from "@/components/ai/insight-panel";
 
@@ -36,64 +36,41 @@ export default async function SeriesDetail({ params }: { params: Promise<{ id: s
     supabase.from("series").select("title"),
   ]);
   const ids = sermons.map((s) => s.id);
-  const [scriptures, topics] = await Promise.all([scripturesForNotes(supabase, ids), topicsForNotes(supabase, ids)]);
-
-  // Related notes: outside the series but sharing a topic with it.
-  let related: Awaited<ReturnType<typeof noteCards>> = [];
-  if (topics.length) {
-    const { data } = await supabase.from("note_topics").select("note_id").in("topic_id", topics.slice(0, 10).map((t) => t.id));
-    const relIds = [...new Set((data ?? []).map((r) => r.note_id))].filter((n) => !ids.includes(n)).slice(0, 6);
-    if (relIds.length) related = await noteCards(supabase, { ids: relIds, limit: 6 });
-  }
+  const scriptures = await scripturesForNotes(supabase, ids);
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8 tracking-[-0.02em]">
       <header>
-        <Link href="/series" className="text-sm text-muted hover:text-ink">← Series</Link>
-        <h1 className="mt-2 font-serif text-4xl tracking-tight">{series.title}</h1>
-        <p className="mt-2 text-muted">
-          {plural(sermons.length, "sermon")}
-          {series.start_date ? ` · ${formatDate(series.start_date)}` : ""}
+        <div className="flex items-center gap-3">
+          <BackLink href="/notes?type=series" />
+          <nav aria-label="Breadcrumb" className="text-[13px] text-ink-faint">
+            <Link href="/notes" className="hover:text-ink">My notes</Link> / <Link href="/notes?type=series" className="hover:text-ink">Series</Link>
+          </nav>
+        </div>
+        <h1 className="mt-5 text-2xl leading-[1.4] font-bold tracking-[-0.02em] lg:text-4xl">{series.title}</h1>
+        <p className="mt-1 text-[13px] text-ink-faint">
+          {sermons.length ? plural(sermons.length, "note") : "No notes yet"}
+          {series.start_date ? ` · ${formatDate(series.start_date)}` : ` · created ${formatDate(series.created_at.slice(0, 10))}`}
           {series.end_date ? ` – ${formatDate(series.end_date)}` : ""}
         </p>
-        {series.description ? <p className="mt-3 max-w-2xl text-ink-2">{series.description}</p> : null}
+        {series.description ? <p className="mt-3 max-w-2xl text-[15px] text-ink-body">{series.description}</p> : null}
       </header>
 
       <SeriesManager series={series} sermons={sermons} available={available.data ?? []} existingTitles={(allSeries.data ?? []).map((s) => s.title)} />
 
-      <div className="grid gap-10 lg:grid-cols-2">
-        <section>
-          <h2 className="mb-3 font-serif text-xl">Scriptures in this series</h2>
-          {scriptures.length ? (
-            <div className="flex flex-wrap gap-2">
-              {scriptures.slice(0, 40).map((s) => <ScriptureChip key={s.key} refKey={s.key} meta={s.count > 1 ? `×${s.count}` : undefined} />)}
-            </div>
-          ) : <p className="text-sm text-muted">None yet.</p>}
-        </section>
-        <section>
-          <h2 className="mb-3 font-serif text-xl">Topics</h2>
-          {topics.length ? (
-            <div className="flex flex-wrap gap-2">
-              {topics.map((t) => (
-                <Link key={t.id} href={`/topics/${t.id}`} className="rounded-full border border-line bg-surface px-3 py-1 text-sm hover:border-accent">
-                  {t.name} <span className="text-muted">{t.count}</span>
-                </Link>
-              ))}
-            </div>
-          ) : <p className="text-sm text-muted">Tag sermons with topics to see them here.</p>}
-        </section>
-      </div>
+      {sermons.length ? <section>
+        <h2 className="mb-3 text-xl font-semibold">Scriptures in this series</h2>
+        {scriptures.length ? (
+          <div className="flex flex-wrap gap-2">
+            {scriptures.slice(0, 40).map((s) => <ScriptureChip key={s.key} refKey={s.key} meta={s.count > 1 ? `×${s.count}` : undefined} />)}
+          </div>
+        ) : <p className="text-sm text-ink-faint">None yet.</p>}
+      </section> : null}
 
       {sermons.length ? (
         <SeriesSummaryPanel seriesId={series.id} titles={Object.fromEntries(sermons.map((n) => [n.id, noteTitle(n)]))} />
       ) : null}
 
-      {related.length ? (
-        <section>
-          <h2 className="mb-3 font-serif text-xl">Related notes</h2>
-          <NoteGrid notes={related} />
-        </section>
-      ) : null}
     </div>
   );
 }

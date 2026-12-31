@@ -113,15 +113,3 @@ These are the writer's notes on the sermons of one series, in series order. Summ
 Every item lists the source ids it comes from.`;
 }
 
-export function topicSummaryPrompt(input: PromptInput, topicName: string, description: string | null) {
-  return `<topic name="${esc(topicName)}">${description ? esc(description) : ""}</topic>
-
-${renderSources(input)}
-
-These notes are tagged with the topic above. Summarise what they say about it:
-- overview: what the notes teach about the topic (2 to 4 sentences), with overview_sources.
-- teachings: the distinct teachings about the topic, noting where notes agree or add to each other.
-- scriptures: passages from the scripture list the notes use for this topic, with a reason and their sources.
-- reflection_questions: 2 to 4 questions.
-Every item lists the source ids it comes from. Focus on the topic; ignore unrelated parts of the notes.`;
-}
