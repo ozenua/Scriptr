@@ -348,7 +348,7 @@ function EncourageSheet({ friend, progress, onClose }: { friend: Friend | null; 
   const [sent, setSent] = useState(false);
   const shown = friend; // keep content while the sheet animates out
   const p = shown ? progress?.progress[shown.id] : undefined;
-  const sub = p ? [weekCaption(p), p.progress.streak.status === "done" ? "wrote today" : null].filter(Boolean).join(" · ") : "";
+  const sub = p ? [weekCaption(p), p.progress.streak.status === "done" && !/wrote today/i.test(weekCaption(p)) ? "wrote today" : null].filter(Boolean).join(" · ") : "";
   const close = () => { setLine(""); setErr(null); setSent(false); setPreset(PRESETS[0]); onClose(); };
   const send = async () => {
     if (!shown) return;
