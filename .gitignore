@@ -44,3 +44,8 @@ next-env.d.ts
 
 # Supabase CLI local state
 supabase/.temp/
+
+# cloudflare (OpenNext build output, local Worker secrets)
+/.open-next/
+/.wrangler/
+.dev.vars*

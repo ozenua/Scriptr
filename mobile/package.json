@@ -22,9 +22,12 @@
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.18",
     "expo-location": "~58.0.24",
+    "expo-notifications": "~58.1.12",
     "expo-router": "~58.1.2",
     "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
+    "expo-updates": "~58.0.25",
+    "fflate": "^0.8.4",
     "lucide-react-native": "^1.97.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -45,7 +48,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "publish:expo": "set -a && . ./.env && set +a && export EXPO_PUBLIC_API_URL=https://scriptr.ozenuaoluwatobi.workers.dev && for p in ios android; do npx eas-cli@latest update --branch production --environment production --platform $p --message \"${MSG:-Update}\" --non-interactive || exit 1; done"
   },
   "private": true
 }

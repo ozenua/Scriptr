@@ -17,6 +17,7 @@ import {
 } from "~/components/sermon";
 import { MenuRow, MenuSep, Popover, type Anchor } from "~/components/sheet";
 import { BackButton, CircleButton, Empty, Loading, T } from "~/components/ui";
+import { ShareGroupSheet } from "~/components/share-group-sheet";
 import { ApiError } from "~/lib/api";
 import { docText, EMPTY_DOC, paragraphs, sameDoc, unsupportedTypes } from "~/lib/doc";
 import { cmd, run } from "~/lib/editor-commands";
@@ -225,7 +226,7 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
   const matches = preachers.filter((p) => !typed || (p.toLowerCase().includes(typed.toLowerCase()) && p.toLowerCase() !== typed.toLowerCase())).slice(0, 4);
 
   /* ---------- sheets ---------- */
-  const [sheet, setSheet] = useState<"details" | "location" | "photo" | null>(null);
+  const [sheet, setSheet] = useState<"details" | "location" | "photo" | "share" | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const more = () => {
     const trash = () =>
@@ -242,7 +243,7 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
         } },
       ]);
     // Note details holds the sermon fields; a study's passage and theme are edited in its chips.
-    const actions: [string, () => void][] = [...(sermon ? [["Note details", () => setSheet("details")] as [string, () => void]] : []), ["Move to trash", trash]];
+    const actions: [string, () => void][] = [...(sermon ? [["Note details", () => setSheet("details")] as [string, () => void]] : []), ["Share with a group", () => setSheet("share")], ["Move to trash", trash]];
     const options = [...actions.map((a) => a[0]), "Cancel"];
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions({ options, cancelButtonIndex: actions.length, destructiveButtonIndex: actions.length - 1 }, (i) => actions[i]?.[1]());
@@ -456,6 +457,7 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
       {tray === "scripture" ? <ScriptureTray editor={editor} height={keyboard} recent={recent} onDone={() => setTray(null)} /> : null}
 
       {/* Dropdowns under the preacher and series chips. */}
+      <ShareGroupSheet noteId={note.id} visible={sheet === "share"} onClose={() => setSheet(null)} />
       <Popover anchor={menu?.kind === "preacher" ? menu.anchor : null} width={280} onClose={() => savePreacher(preacherDraft)}>
         {matches.length ? <View style={{ paddingLeft: 14, paddingTop: 6, paddingBottom: 4 }}><T size={11} weight="semibold" tone={color.muted}>RECENT</T></View> : null}
         {matches.map((p) => <MenuRow key={p} label={p} icon={<User size={16} color={color.grey} />} onPress={() => savePreacher(p)} />)}
