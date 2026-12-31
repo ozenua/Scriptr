@@ -1,6 +1,8 @@
 import { computeProgress, type Badge, type Progress, type ProgressDay, type ProgressRef } from "@/lib/progress/compute";
 import { familyOf } from "@/lib/progress/badge-info";
 import { normalizeProgressPrefs, type ProgressPrefs } from "@/lib/progress/prefs";
+import { cached } from "./cache";
+import { isOnline } from "./net";
 import { localISO } from "./notes";
 import { supabase } from "./supabase";
 
@@ -12,25 +14,36 @@ export type LoadedProgress = { progress: Progress; prefs: ProgressPrefs; fresh: 
  * `fresh` is the badges earned since the user last saw them celebrated.
  */
 export async function loadProgress(): Promise<LoadedProgress | null> {
-  const [prefsRow, days, refs] = await Promise.all([
-    supabase.from("user_preferences").select("progress_preferences").maybeSingle(),
-    supabase.from("progress_days").select("day, notes_created, notes_updated, sermons_created, studies_created").order("day").limit(20000),
-    supabase.from("progress_refs").select("ref_key, book, first_day").limit(20000),
-  ]);
-  if (days.error || refs.error) return null;
-  const prefs = normalizeProgressPrefs(prefsRow.data?.progress_preferences);
-  const progress = computeProgress((days.data ?? []) as ProgressDay[], (refs.data ?? []) as ProgressRef[], localISO(), prefs);
+  // The rows are saved for offline use; streaks are worked out fresh, from today's date.
+  const rows = await cached("progressRows", async () => {
+    const [prefsRow, days, refs] = await Promise.all([
+      supabase.from("user_preferences").select("progress_preferences").maybeSingle(),
+      supabase.from("progress_days").select("day, notes_created, notes_updated, sermons_created, studies_created").order("day").limit(20000),
+      supabase.from("progress_refs").select("ref_key, book, first_day").limit(20000),
+    ]);
+    if (days.error || refs.error) {
+      if (!isOnline()) throw new Error("offline");
+      return null; // the progress tables aren't set up
+    }
+    return { prefs: prefsRow.data?.progress_preferences ?? null, days: (days.data ?? []) as ProgressDay[], refs: (refs.data ?? []) as ProgressRef[] };
+  });
+  if (!rows) return null;
+  const prefs = normalizeProgressPrefs(rows.prefs);
+  const progress = computeProgress(rows.days, rows.refs, localISO(), prefs);
   const seen = new Set(prefs.seenBadges);
   const fresh = progress.badges.filter((b) => b.earnedOn && !seen.has(b.id));
   return { progress, prefs, fresh };
 }
 
 /** How much was written on each day in a range (creates and edits), for the activity grid. */
-export async function activityCounts(from: string, to: string): Promise<Map<string, number>> {
-  const { data } = await supabase.from("activity_logs").select("activity_date").gte("activity_date", from).lte("activity_date", to).limit(10000);
-  const map = new Map<string, number>();
-  for (const r of data ?? []) map.set(r.activity_date as string, (map.get(r.activity_date as string) ?? 0) + 1);
-  return map;
+export function activityCounts(from: string, to: string): Promise<Record<string, number>> {
+  return cached(`activity:${from}`, async () => {
+    const { data, error } = await supabase.from("activity_logs").select("activity_date").gte("activity_date", from).lte("activity_date", to).limit(10000);
+    if (error) throw new Error(error.message);
+    const counts: Record<string, number> = {};
+    for (const r of data ?? []) counts[r.activity_date as string] = (counts[r.activity_date as string] ?? 0) + 1;
+    return counts;
+  });
 }
 
 /** Remember these badges were celebrated, so each is announced once (same field the web uses). */

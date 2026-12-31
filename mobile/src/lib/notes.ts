@@ -1,6 +1,8 @@
 import type { Note, NoteType, TiptapDoc } from "@shared/types";
 import { formatRef, parseRefKey } from "@shared/scripture/parse";
 import { api } from "./api";
+import { cached } from "./cache";
+import { localNote, overlayCards, overlayNote, serverId } from "./offline-notes";
 import { supabase } from "./supabase";
 
 export interface NoteCard {
@@ -41,7 +43,12 @@ function toCard(n: any): NoteCard {
 
 export type NoteOrder = "newest" | "oldest" | "title" | "updated";
 
+/** Note cards, from the server or (offline) the last saved copy, with changes waiting to sync applied. */
 export async function noteCards(opts: { type?: NoteType; limit?: number; seriesId?: string; order?: NoteOrder } = {}) {
+  return overlayCards(await cached(`cards:${JSON.stringify(opts)}`, () => fetchCards(opts)), opts);
+}
+
+async function fetchCards(opts: { type?: NoteType; limit?: number; seriesId?: string; order?: NoteOrder }) {
   let q = supabase.from("notes").select(CARD).is("deleted_at", null);
   if (opts.type) q = q.eq("note_type", opts.type);
   if (opts.seriesId) q = q.eq("series_id", opts.seriesId);
@@ -67,7 +74,11 @@ export interface SeriesCard {
   updated_at: string;
 }
 
-export async function seriesList(limit = 50): Promise<SeriesCard[]> {
+export function seriesList(limit = 50): Promise<SeriesCard[]> {
+  return cached(`series:${limit}`, () => fetchSeries(limit));
+}
+
+async function fetchSeries(limit: number): Promise<SeriesCard[]> {
   const { data, error } = await supabase.from("series").select("id, title, updated_at, notes(id, deleted_at)").order("updated_at", { ascending: false }).limit(limit);
   if (error) throw new Error(error.message);
   return (data ?? []).map((s) => ({
@@ -80,10 +91,17 @@ export async function seriesList(limit = 50): Promise<SeriesCard[]> {
 
 export type FullNote = Note & { series: { id: string; title: string } | null };
 
+/** A note to edit: one written offline, or the server's copy (saved for offline) with offline edits applied. */
 export async function getNote(id: string): Promise<FullNote | null> {
-  const { data, error } = await supabase.from("notes").select("*, series:series_id(id, title)").eq("id", id).is("deleted_at", null).maybeSingle();
-  if (error) throw new Error(error.message);
-  return data as FullNote | null;
+  const local = await localNote(id);
+  if (local) return local;
+  const real = await serverId(id);
+  const note = await cached(`note:${real}`, async () => {
+    const { data, error } = await supabase.from("notes").select("*, series:series_id(id, title)").eq("id", real).is("deleted_at", null).maybeSingle();
+    if (error) throw new Error(error.message);
+    return data as FullNote | null;
+  });
+  return overlayNote(note);
 }
 
 /** Created through the web API so the server records scripture references the same way as on the web. */

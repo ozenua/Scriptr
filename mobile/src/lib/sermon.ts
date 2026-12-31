@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { hasOffline, OFFLINE_DEFAULT, offlinePassage } from "./offline-bible";
 import { supabase } from "./supabase";
 
 /** Distinct non-empty values of a notes column, most recently used first. */
@@ -68,8 +69,23 @@ export function bibleVersions() {
   return api<{ versions: BibleVersion[]; defaultId: string }>("/api/bible/versions");
 }
 
-export function passage(key: string, bibleId?: string | null) {
-  return api<Passage>(`/api/bible/passage?ref=${encodeURIComponent(key)}${bibleId ? `&bible=${encodeURIComponent(bibleId)}` : ""}`);
+/**
+ * A passage's text. BSB, KJV and WEB ship with the app and are read on the phone,
+ * so they work offline; other translations come from the server, falling back to
+ * the offline BSB when it can't be reached.
+ */
+export async function passage(key: string, bibleId?: string | null): Promise<Passage> {
+  if (hasOffline(bibleId)) {
+    const local = await offlinePassage(key, bibleId).catch(() => null);
+    if (local) return local;
+  }
+  try {
+    return await api<Passage>(`/api/bible/passage?ref=${encodeURIComponent(key)}${bibleId ? `&bible=${encodeURIComponent(bibleId)}` : ""}`);
+  } catch (e) {
+    const local = await offlinePassage(key, OFFLINE_DEFAULT).catch(() => null);
+    if (local) return local;
+    throw e;
+  }
 }
 
 export async function preferredBible(): Promise<string | null> {

@@ -1,3 +1,4 @@
+import { netFetch } from "./net";
 import { supabase } from "./supabase";
 
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
@@ -17,7 +18,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   const token = data.session?.access_token;
   let res: Response;
   try {
-    res = await fetch(BASE + path, {
+    res = await netFetch(BASE + path, {
       method: init.method ?? "GET",
       headers: {
         ...(init.body !== undefined ? { "content-type": "application/json" } : {}),

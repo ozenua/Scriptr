@@ -21,12 +21,13 @@ import { ApiError } from "~/lib/api";
 import { docText, EMPTY_DOC, paragraphs, sameDoc, unsupportedTypes } from "~/lib/doc";
 import { cmd, run } from "~/lib/editor-commands";
 import { recentScriptures } from "~/lib/home";
-import { getNote, longDate, passageLabel, saveNote, seriesList, type FullNote, type SavePatch, type SeriesCard } from "~/lib/notes";
+import { getNote, longDate, passageLabel, seriesList, type FullNote, type SavePatch, type SeriesCard } from "~/lib/notes";
+import { persistNote, trashNoteAnywhere } from "~/lib/offline-notes";
 import { transcribe, uploadRecording } from "~/lib/recording";
-import { createSeries, recentPreachers, setNoteSeries, trashNote } from "~/lib/sermon";
+import { createSeries, recentPreachers, setNoteSeries } from "~/lib/sermon";
 import { color, font, track } from "~/theme";
 
-type SaveState = "idle" | "saving" | "saved" | "error";
+type SaveState = "idle" | "saving" | "saved" | "local" | "error";
 
 function Chip({ icon, children, dark }: { icon: ReactNode; children: ReactNode; dark?: boolean }) {
   return (
@@ -95,10 +96,11 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
     saving.current = true;
     setState("saving");
     try {
-      const saved = await saveNote(initial.id, patch, revision.current, force);
+      // Online this saves now; offline (or for a note made offline) it waits on the phone and syncs later.
+      const saved = await persistNote(initial.id, patch, revision.current, { note_type: initial.note_type, title: initial.title }, force);
       revision.current = saved.revision;
       conflicted.current = false;
-      setState("saved");
+      setState(saved.offline ? "local" : "saved");
     } catch (e) {
       pending.current = { ...patch, ...pending.current };
       setState("error");
@@ -232,7 +234,7 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
         { text: "Move to trash", style: "destructive", onPress: async () => {
           try {
             pending.current = {};
-            await trashNote(note.id);
+            await trashNoteAnywhere(note.id);
             router.back();
           } catch (e) {
             Alert.alert("Couldn't move it", e instanceof Error ? e.message : "Try again.");
@@ -312,7 +314,7 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
     player.play();
   };
 
-  const status = rec.isRecording ? "Recording" : state === "saving" ? "Saving…" : state === "saved" ? "Saved" : state === "error" ? "Not saved" : "";
+  const status = rec.isRecording ? "Recording" : state === "saving" ? "Saving…" : state === "saved" ? "Saved" : state === "local" ? "Saved on this phone" : state === "error" ? "Not saved" : "";
   const showToolbar = editable && (focused || !!tray);
 
   return (

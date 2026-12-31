@@ -11,6 +11,9 @@ import { activityCounts, loadProgress, toGo } from "~/lib/progress";
 import { useLoad } from "~/lib/use-load";
 import { color } from "~/theme";
 
+/** How many weeks the activity grid shows, newest on the right. */
+const WEEKS = 4;
+
 const LETTER = ["S", "M", "T", "W", "T", "F", "S"];
 const letter = (d: string) => LETTER[new Date(d + "T00:00:00Z").getUTCDay()];
 
@@ -21,8 +24,8 @@ const heat = (n: number) => (n === 0 ? "#ececec" : n === 1 ? "#ffd9c9" : n <= 3 
 export default function ProgressTab() {
   const { data, error, refreshing, refresh } = useLoad(async () => {
     const loaded = await loadProgress();
-    if (!loaded) return { loaded: null, activity: new Map<string, number>() };
-    const weeks = loaded.progress.recentWeeks;
+    if (!loaded) return { loaded: null, activity: {} as Record<string, number> };
+    const weeks = loaded.progress.recentWeeks.slice(-WEEKS);
     return { loaded, activity: await activityCounts(weeks[0].start, loaded.progress.today) };
   });
   const loaded = data?.loaded;
@@ -95,26 +98,32 @@ function Streak({ p, goal }: { p: Progress; goal: number }) {
   );
 }
 
-function Activity({ p, activity }: { p: Progress; activity: Map<string, number> }) {
-  const days = p.recentWeeks.reduce((s, w) => s + w.active, 0);
+function Activity({ p, activity }: { p: Progress; activity: Record<string, number> }) {
+  const weeks = p.recentWeeks.slice(-WEEKS);
+  const days = weeks.reduce((s, w) => s + w.active, 0);
   return (
     <Card style={{ padding: 20, gap: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         <T size={16} weight="semibold" style={{ flex: 1 }}>Study activity</T>
-        <T size={12} tone={color.grey}>Last 8 weeks</T>
+        <T size={12} tone={color.grey}>Last {WEEKS} weeks</T>
       </View>
-      {/* Columns are weeks, oldest on the left; rows are the days of the week. */}
-      <View style={{ flexDirection: "row", justifyContent: "space-between" }} accessible accessibilityLabel={`${days} study days in the last 8 weeks`}>
-        {p.recentWeeks.map((w) => (
-          <View key={w.start} style={{ gap: 6 }}>
+      {/* Rows are weeks, oldest at the top; columns are the days of the week, as in the streak card. */}
+      <View style={{ gap: 8 }} accessible accessibilityLabel={`${days} study days in the last ${WEEKS} weeks`}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          {weeks[0].days.map((d) => (
+            <T key={d.date} size={11} weight="medium" tone={color.grey} style={{ width: 36, textAlign: "center" }}>{letter(d.date)}</T>
+          ))}
+        </View>
+        {weeks.map((w) => (
+          <View key={w.start} style={{ flexDirection: "row", justifyContent: "space-between" }}>
             {w.days.map((d) => {
-              const n = activity.get(d.date) ?? (d.active ? 1 : 0);
+              const n = activity[d.date] ?? (d.active ? 1 : 0);
               const isToday = d.date === p.today;
               return (
                 <View
                   key={d.date}
                   style={{
-                    width: 26, height: 26, borderRadius: 8,
+                    width: 36, height: 36, borderRadius: 10,
                     ...(d.future
                       ? { backgroundColor: "#f0f0f0" }
                       : isToday && !n

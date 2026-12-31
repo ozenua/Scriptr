@@ -2,6 +2,7 @@ import type { InsightScope, SeriesSummary } from "@/lib/ai/schema";
 export type { SeriesSummary };
 import { parseSingleRef, refKey } from "@shared/scripture/parse";
 import { api } from "./api";
+import { cached } from "./cache";
 import { passageLabel } from "./notes";
 import { supabase } from "./supabase";
 
@@ -63,9 +64,11 @@ export async function searchAll(q: string) {
 export interface TrashedNote { id: string; title: string; note_type: "sermon" | "study"; deleted_at: string }
 
 export async function trashList(): Promise<TrashedNote[]> {
-  const { data, error } = await supabase.from("notes").select("id, title, note_type, deleted_at").not("deleted_at", "is", null).order("deleted_at", { ascending: false });
-  if (error) throw new Error(error.message);
-  return (data ?? []) as TrashedNote[];
+  return cached("trash", async () => {
+    const { data, error } = await supabase.from("notes").select("id, title, note_type, deleted_at").not("deleted_at", "is", null).order("deleted_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return (data ?? []) as TrashedNote[];
+  });
 }
 
 export async function restoreNote(id: string) {
@@ -90,14 +93,16 @@ export function daysLeft(deletedAt: string) {
 export interface SeriesNote { id: string; title: string; note_date: string; note_type: "sermon" | "study"; series_position: number | null }
 
 export async function seriesDetail(id: string) {
-  const [s, n] = await Promise.all([
-    supabase.from("series").select("id, title, description").eq("id", id).maybeSingle(),
-    supabase.from("notes").select("id, title, note_date, note_type, series_position").eq("series_id", id).is("deleted_at", null)
-      .order("series_position", { ascending: true, nullsFirst: false }).order("note_date", { ascending: true }),
-  ]);
-  if (s.error) throw new Error(s.error.message);
-  if (n.error) throw new Error(n.error.message);
-  return { series: s.data as { id: string; title: string; description: string | null } | null, notes: (n.data ?? []) as SeriesNote[] };
+  return cached(`seriesDetail:${id}`, async () => {
+    const [s, n] = await Promise.all([
+      supabase.from("series").select("id, title, description").eq("id", id).maybeSingle(),
+      supabase.from("notes").select("id, title, note_date, note_type, series_position").eq("series_id", id).is("deleted_at", null)
+        .order("series_position", { ascending: true, nullsFirst: false }).order("note_date", { ascending: true }),
+    ]);
+    if (s.error) throw new Error(s.error.message);
+    if (n.error) throw new Error(n.error.message);
+    return { series: s.data as { id: string; title: string; description: string | null } | null, notes: (n.data ?? []) as SeriesNote[] };
+  });
 }
 
 export async function renameSeries(id: string, title: string) {
@@ -132,11 +137,13 @@ export async function addNotesToSeries(id: string, noteIds: string[]) {
 
 /** Sermons to offer when filling a series: every live sermon, with the series it's in now. */
 export async function sermonsForSeries() {
-  const { data, error } = await supabase.from("notes").select("id, title, note_date, minister_name, series:series_id(id, title)").eq("note_type", "sermon").is("deleted_at", null).order("note_date", { ascending: false }).limit(300);
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((n) => ({ ...n, series: (Array.isArray(n.series) ? n.series[0] : n.series) ?? null })) as {
-    id: string; title: string; note_date: string; minister_name: string | null; series: { id: string; title: string } | null;
-  }[];
+  return cached("sermonsForSeries", async () => {
+    const { data, error } = await supabase.from("notes").select("id, title, note_date, minister_name, series:series_id(id, title)").eq("note_type", "sermon").is("deleted_at", null).order("note_date", { ascending: false }).limit(300);
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((n) => ({ ...n, series: (Array.isArray(n.series) ? n.series[0] : n.series) ?? null })) as {
+      id: string; title: string; note_date: string; minister_name: string | null; series: { id: string; title: string } | null;
+    }[];
+  });
 }
 
 /** "2–30 December", "28 Nov – 3 Dec", or one date. */
@@ -168,7 +175,10 @@ export function startInsight(scope: InsightScope, targetId: string) {
 
 /** The passage written on most recently, with how often and when (Home "Return to" card). */
 export async function returnTo() {
-  const { data } = await supabase.from("scripture_library").select("ref_key, note_count, last_referenced").order("last_referenced", { ascending: false }).order("note_count", { ascending: false }).limit(1);
-  const row = data?.[0] as { ref_key: string; note_count: number; last_referenced: string } | undefined;
-  return row ?? null;
+  return cached("returnTo", async () => {
+    const { data, error } = await supabase.from("scripture_library").select("ref_key, note_count, last_referenced").order("last_referenced", { ascending: false }).order("note_count", { ascending: false }).limit(1);
+    if (error) throw new Error(error.message);
+    const row = data?.[0] as { ref_key: string; note_count: number; last_referenced: string } | undefined;
+    return row ?? null;
+  });
 }

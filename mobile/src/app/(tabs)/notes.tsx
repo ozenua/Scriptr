@@ -12,7 +12,7 @@ import { AddToSeriesSheet, NewSeriesSheet } from "~/components/series-sheets";
 import { Caption, MenuRow, MenuSep, Popover, type Anchor } from "~/components/sheet";
 import { Card, CircleButton, Divider, Empty, Loading, T } from "~/components/ui";
 import { dayLabel, groupByDay, noteCards, seriesList, type NoteCard, type NoteOrder } from "~/lib/notes";
-import { trashNote } from "~/lib/sermon";
+import { trashNoteAnywhere } from "~/lib/offline-notes";
 import { useLoad } from "~/lib/use-load";
 import { color } from "~/theme";
 
@@ -99,7 +99,7 @@ export default function Notes() {
       { text: "Cancel", style: "cancel" },
       { text: "Move to trash", style: "destructive", onPress: async () => {
         try {
-          await trashNote(n.id);
+          await trashNoteAnywhere(n.id);
           LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
           setHidden((h) => new Set(h).add(n.id));
         } catch (e) {

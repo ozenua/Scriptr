@@ -1,10 +1,12 @@
 import { router } from "expo-router";
 import { ChevronRight, LogOut, Trash2, User } from "lucide-react-native";
-import { Alert, Linking, Pressable, View } from "react-native";
+import { useState } from "react";
+import { Alert, Linking, Pressable, Switch, View } from "react-native";
 import { Screen } from "~/components/screen";
 import { Card, Divider, T } from "~/components/ui";
-import { displayName, initials, useAuth } from "~/lib/auth";
-import { supabase } from "~/lib/supabase";
+import { displayName, initials, signOut, useAuth } from "~/lib/auth";
+import { simulateOffline, simulatingOffline } from "~/lib/net";
+import { usePending } from "~/lib/offline-notes";
 import { color } from "~/theme";
 
 function Row({ icon, label, onPress, tone = color.ink }: { icon: React.ReactNode; label: string; onPress: () => void; tone?: string }) {
@@ -19,6 +21,8 @@ function Row({ icon, label, onPress, tone = color.ink }: { icon: React.ReactNode
 
 export default function Settings() {
   const { session } = useAuth();
+  const pending = usePending();
+  const [simOffline, setSimOffline] = useState(simulatingOffline());
   const name = displayName(session);
   const web = process.env.EXPO_PUBLIC_API_URL ?? "";
   return (
@@ -42,9 +46,32 @@ export default function Settings() {
           icon={<LogOut size={20} color={color.danger} />}
           label="Sign out"
           tone={color.danger}
-          onPress={() => Alert.alert("Sign out?", undefined, [{ text: "Cancel", style: "cancel" }, { text: "Sign out", style: "destructive", onPress: () => supabase.auth.signOut() }])}
+          onPress={() =>
+            Alert.alert(
+              "Sign out?",
+              // Signing out forgets this phone's offline copies, including anything not yet synced.
+              pending ? `${pending === 1 ? "1 change hasn't" : `${pending} changes haven't`} synced yet. Signing out now deletes ${pending === 1 ? "it" : "them"} from this phone. Go online first to keep ${pending === 1 ? "it" : "them"}.` : undefined,
+              [{ text: "Cancel", style: "cancel" }, { text: "Sign out", style: "destructive", onPress: () => signOut() }],
+            )}
         />
       </Card>
+      {__DEV__ ? (
+        // Development builds only: test offline mode without cutting the Mac's network (Expo needs it).
+        <Card style={{ marginTop: 16, padding: 18, flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T size={16} weight="medium">Simulate offline</T>
+            <T size={13} tone={color.secondary}>Development only. Requests fail as if there were no connection.</T>
+          </View>
+          <Switch
+            accessibilityLabel="Simulate offline"
+            value={simOffline}
+            onValueChange={(on) => {
+              setSimOffline(on);
+              simulateOffline(on);
+            }}
+          />
+        </Card>
+      ) : null}
     </Screen>
   );
 }
