@@ -15,9 +15,9 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         className={[
           "flex w-full max-w-md flex-1 flex-col tracking-[-0.02em] sm:flex-none sm:rounded-[28px] sm:bg-surface sm:p-8",
           "[&_h1]:text-[32px] [&_h1]:leading-tight [&_h1]:font-bold",
-          "[&_input:not([type=checkbox])]:h-16 [&_input:not([type=checkbox])]:rounded-2xl [&_input:not([type=checkbox])]:border-0 [&_input:not([type=checkbox])]:bg-hairline [&_input:not([type=checkbox])]:px-5 [&_input:not([type=checkbox])]:text-base",
+          "[&_input:not([type=checkbox])]:h-16 [&_input:not([type=checkbox])]:rounded-[16px] [&_input:not([type=checkbox])]:border-0 [&_input:not([type=checkbox])]:bg-hairline [&_input:not([type=checkbox])]:px-5 [&_input:not([type=checkbox])]:text-base",
           "[&_label]:text-[15px] [&_label]:font-medium [&_label]:text-ink-secondary",
-          "[&_button[type=submit]]:h-16 [&_button[type=submit]]:w-full [&_button[type=submit]]:rounded-2xl! [&_button[type=submit]]:bg-inverse [&_button[type=submit]]:text-lg [&_button[type=submit]]:text-on-inverse",
+          "[&_button[type=submit]]:h-16 [&_button[type=submit]]:w-full [&_button[type=submit]]:rounded-[16px]! [&_button[type=submit]]:bg-inverse [&_button[type=submit]]:text-lg [&_button[type=submit]]:text-on-inverse",
         ].join(" ")}
       >
         {children}
