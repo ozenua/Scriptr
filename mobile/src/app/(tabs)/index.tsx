@@ -1,12 +1,14 @@
 import { router } from "expo-router";
 import { ChevronRight, Layers, Search } from "lucide-react-native";
 import { Fragment } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
+import { BadgeCoin } from "~/components/badge-coin";
 import { NoteRow } from "~/components/note-card";
 import { Screen } from "~/components/screen";
 import { Card, CircleButton, Divider, Empty, Loading, Pill, SectionHeader, T } from "~/components/ui";
 import { displayName, initials, useAuth } from "~/lib/auth";
-import { dayLabel, groupByDay, localISO, longDate, noteCards, seriesList } from "~/lib/notes";
+import { earned, recentScriptures, summarisedIds } from "~/lib/home";
+import { dayLabel, groupByDay, localISO, longDate, noteCards, passageLabel, seriesList } from "~/lib/notes";
 import { useLoad } from "~/lib/use-load";
 import { color } from "~/theme";
 
@@ -21,8 +23,14 @@ export default function Home() {
   const { session } = useAuth();
   const name = displayName(session);
   const { data, error, refreshing, refresh } = useLoad(async () => {
-    const [recent, series] = await Promise.all([noteCards({ order: "newest", limit: 60 }), seriesList(3)]);
-    return { recent, series };
+    const [recent, series, scriptures, badges] = await Promise.all([
+      noteCards({ order: "newest", limit: 60 }),
+      seriesList(3),
+      recentScriptures(10).catch(() => []),
+      earned().catch(() => []),
+    ]);
+    const summarised = await summarisedIds(recent.slice(0, 5).map((n) => n.id)).catch(() => new Set<string>());
+    return { recent, series, scriptures, badges, summarised };
   });
 
   // This week (Monday to Sunday): which days have a note.
@@ -68,7 +76,7 @@ export default function Home() {
             {g.items.map((n, i) => (
               <Fragment key={n.id}>
                 {i ? <Divider /> : null}
-                <NoteRow note={n} chips={false} />
+                <NoteRow note={n} chips={false} summary={!!data?.summarised?.has(n.id)} />
               </Fragment>
             ))}
           </Card>
@@ -98,6 +106,38 @@ export default function Home() {
               </Fragment>
             ))}
           </Card>
+        </>
+      ) : null}
+
+      {data?.badges?.length ? (
+        <Card style={{ marginTop: 28, paddingVertical: 20, gap: 20 }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20 }}>
+            <T size={16}>Badges</T>
+            <Pressable onPress={() => router.navigate("/progress")} hitSlop={8}>
+              <T size={14} tone={color.secondary}>See all</T>
+            </Pressable>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
+            {data.badges.slice(0, 8).map((b) => (
+              <View key={b.id} style={{ width: 95, alignItems: "center", gap: 8 }} accessible accessibilityLabel={`${b.name} badge`}>
+                <BadgeCoin group={b.group} size={59} />
+                <T size={14} weight="semibold" style={{ textAlign: "center" }}>{b.name}</T>
+              </View>
+            ))}
+          </ScrollView>
+        </Card>
+      ) : null}
+
+      {data?.scriptures?.length ? (
+        <>
+          <SectionHeader title="Recent Scriptures" />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
+            {data.scriptures.map((k) => (
+              <View key={k} style={{ backgroundColor: color.inverse, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 }}>
+                <T size={12} tone={color.onInverse}>{passageLabel(k) ?? k}</T>
+              </View>
+            ))}
+          </View>
         </>
       ) : null}
 
