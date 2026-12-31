@@ -33,7 +33,7 @@ jobs:
       SOURCE: ${{ github.event.inputs.ref || github.ref_name }}
     steps:
       - name: Check out the mobile branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: mobile
           fetch-depth: 0
@@ -64,10 +64,10 @@ jobs:
             --body "The automatic sync of \`$SOURCE\` into \`mobile\` hit merge conflicts. Resolve them here, then merge."
           exit 1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         if: steps.merge.outputs.conflict == 'false'
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install, type-check and test
