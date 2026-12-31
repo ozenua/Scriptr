@@ -1,0 +1,126 @@
+import { router } from "expo-router";
+import { ChevronRight, Layers, Search } from "lucide-react-native";
+import { Fragment } from "react";
+import { Pressable, View } from "react-native";
+import { NoteRow } from "~/components/note-card";
+import { Screen } from "~/components/screen";
+import { Card, CircleButton, Divider, Empty, Loading, Pill, SectionHeader, T } from "~/components/ui";
+import { displayName, initials, useAuth } from "~/lib/auth";
+import { dayLabel, groupByDay, localISO, longDate, noteCards, seriesList } from "~/lib/notes";
+import { useLoad } from "~/lib/use-load";
+import { color } from "~/theme";
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+
+const DOW = ["M", "T", "W", "T", "F", "S", "S"];
+
+export default function Home() {
+  const { session } = useAuth();
+  const name = displayName(session);
+  const { data, error, refreshing, refresh } = useLoad(async () => {
+    const [recent, series] = await Promise.all([noteCards({ order: "newest", limit: 60 }), seriesList(3)]);
+    return { recent, series };
+  });
+
+  // This week (Monday to Sunday): which days have a note.
+  const now = new Date();
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  const week = DOW.map((_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    return localISO(d);
+  });
+  const today = localISO();
+  const written = new Set((data?.recent ?? []).map((n) => n.note_date));
+  const daysIn = week.filter((d) => written.has(d)).length;
+  const groups = groupByDay((data?.recent ?? []).slice(0, 5));
+
+  return (
+    <Screen refreshing={refreshing} onRefresh={refresh}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: color.accentSoft, alignItems: "center", justifyContent: "center" }}>
+          <T size={16} weight="semibold" tone={color.accent}>{initials(name)}</T>
+        </View>
+        <View style={{ flex: 1 }}>
+          <T size={18} weight="semibold" lines={1}>{greeting()}, {name.split(" ")[0]}</T>
+          <T size={13} tone={color.secondary}>{longDate(today)}</T>
+        </View>
+        <CircleButton label="Search"><Search size={20} color={color.ink} /></CircleButton>
+      </View>
+
+      {error ? <View style={{ marginTop: 24 }}><Empty title="Couldn't load your notes" body={error} /></View> : null}
+      {!data && !error ? <Loading /> : null}
+
+      {data && !data.recent.length ? (
+        <View style={{ marginTop: 28 }}>
+          <Empty title="Your journal is empty" body="Tap + to write your first sermon note or Bible study." />
+        </View>
+      ) : null}
+
+      {groups.map((g) => (
+        <View key={g.day}>
+          <SectionHeader title={dayLabel(g.day, true)} />
+          <Card>
+            {g.items.map((n, i) => (
+              <Fragment key={n.id}>
+                {i ? <Divider /> : null}
+                <NoteRow note={n} chips={false} />
+              </Fragment>
+            ))}
+          </Card>
+        </View>
+      ))}
+
+      {data?.recent.length ? (
+        <View style={{ marginTop: 20 }}>
+          <Pill label="See all notes" onPress={() => router.navigate("/notes")} right={<ChevronRight size={16} color={color.ink} />} />
+        </View>
+      ) : null}
+
+      {data?.series.length ? (
+        <>
+          <SectionHeader title="Recent Series" action="View series" onAction={() => router.navigate({ pathname: "/notes", params: { tab: "series" } })} />
+          <Card>
+            {data.series.map((s, i) => (
+              <Fragment key={s.id}>
+                {i ? <Divider /> : null}
+                <Pressable onPress={() => router.push(`/series/${s.id}`)} style={({ pressed }) => ({ padding: 18, gap: 6, backgroundColor: pressed ? color.sunken : color.surface })}>
+                  <T size={16} weight="medium" lines={1}>{s.title}</T>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <Layers size={14} color={color.coral} />
+                    <T size={14} tone={color.secondary}>{s.count} {s.count === 1 ? "Note" : "Notes"}</T>
+                  </View>
+                </Pressable>
+              </Fragment>
+            ))}
+          </Card>
+        </>
+      ) : null}
+
+      {data ? (
+        <Card style={{ marginTop: 28, padding: 18, gap: 14 }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
+            <T size={17} weight="semibold">This week</T>
+            <T size={13} tone={color.secondary}>{daysIn} of 7 days</T>
+          </View>
+          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            {week.map((d, i) => {
+              const done = written.has(d);
+              const isToday = d === today;
+              return (
+                <View key={d} style={{ alignItems: "center", gap: 8 }}>
+                  <T size={11} tone={isToday ? color.ink : color.faint} weight={isToday ? "semibold" : "regular"}>{DOW[i]}</T>
+                  <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: done ? color.coral : d > today ? color.hairline : color.accentSoft, borderWidth: isToday && !done ? 1.5 : 0, borderStyle: "dashed", borderColor: color.coral }} />
+                </View>
+              );
+            })}
+          </View>
+        </Card>
+      ) : null}
+    </Screen>
+  );
+}
