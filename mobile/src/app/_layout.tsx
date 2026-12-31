@@ -25,7 +25,12 @@ function Gate() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="(auth)" options={{ animation: "fade" }} />
       <Stack.Screen name="note/[id]" />
-      <Stack.Screen name="series/[id]" />
+      <Stack.Screen name="series/[id]/index" />
+      <Stack.Screen name="series/[id]/add" />
+      <Stack.Screen name="search" options={{ animation: "fade" }} />
+      <Stack.Screen name="trash" />
+      <Stack.Screen name="badges/index" />
+      <Stack.Screen name="badges/[id]" />
     </Stack>
   );
 }

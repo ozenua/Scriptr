@@ -4,11 +4,11 @@ import { View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
 /** Coin colours per badge group, the same as the web (globals.css --coin-*). */
-const GROUP: Record<BadgeGroup, { tint: string; ink: string; glyph: LucideIcon }> = {
-  "showing-up": { tint: "#ffd9c9", ink: "#c4421d", glyph: Flame },
-  consistency: { tint: "#ffe9cc", ink: "#b07d1f", glyph: Activity },
-  writing: { tint: "#e8d9ff", ink: "#6f2fb8", glyph: PenTool },
-  scripture: { tint: "#cfe9ff", ink: "#1763a8", glyph: Sun },
+export const GROUP: Record<BadgeGroup, { tint: string; ink: string; soft: string; label: string; glyph: LucideIcon }> = {
+  "showing-up": { tint: "#ffd9c9", ink: "#c4421d", soft: "#fff1ec", label: "Showing up", glyph: Flame },
+  consistency: { tint: "#ffe9cc", ink: "#b07d1f", soft: "#fff6e8", label: "Consistency", glyph: Activity },
+  writing: { tint: "#e8d9ff", ink: "#6f2fb8", soft: "#f5efff", label: "Writing", glyph: PenTool },
+  scripture: { tint: "#cfe9ff", ink: "#1763a8", soft: "#ecf6ff", label: "Scripture", glyph: Sun },
 };
 const LOCKED = { tint: "#e2e2e2", ink: "#a3a3a3" };
 

@@ -1,13 +1,20 @@
 import { router } from "expo-router";
-import { ChevronRight, Layers, Search } from "lucide-react-native";
+import { ArrowRight, ChevronRight, Layers, Search } from "lucide-react-native";
 import { Fragment } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { BadgeCoin } from "~/components/badge-coin";
+import { BadgeEarned } from "~/components/badge-earned";
+import { earnedBadges } from "@/lib/progress/compute";
+import { EmptyState } from "~/components/empty-state";
 import { NoteRow } from "~/components/note-card";
 import { Screen } from "~/components/screen";
 import { Card, CircleButton, Divider, Empty, Loading, Pill, SectionHeader, T } from "~/components/ui";
 import { displayName, initials, useAuth } from "~/lib/auth";
-import { earned, recentScriptures, summarisedIds } from "~/lib/home";
+import { recentScriptures } from "~/lib/home";
+import { loadProgress } from "~/lib/progress";
+import { returnTo } from "~/lib/library";
+import { startNote } from "~/lib/new-note";
+import { passage, preferredBible } from "~/lib/sermon";
 import { dayLabel, groupByDay, localISO, longDate, noteCards, passageLabel, seriesList } from "~/lib/notes";
 import { useLoad } from "~/lib/use-load";
 import { color } from "~/theme";
@@ -18,19 +25,70 @@ function greeting() {
 }
 
 const DOW = ["M", "T", "W", "T", "F", "S", "S"];
+const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven"];
+
+function weekLine(days: number, today: boolean) {
+  if (!days) return "Nothing written this week yet. Today is a good day to start.";
+  if (days === 7) return "Every day this week. That is a full week.";
+  return `${WORDS[days]} ${days === 1 ? "day" : "days"} in this week${today ? ", including today" : ""}.`;
+}
+
+function lastIn(iso: string) {
+  const d = new Date(iso + "T00:00:00");
+  const days = Math.round((Date.now() - d.getTime()) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 7) return `on ${d.toLocaleDateString("en-GB", { weekday: "long" })}`;
+  return `in ${d.toLocaleDateString("en-GB", { month: "long", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })}`;
+}
+
+/** Figma "Return to": the passage written on most recently, its opening words, and how often. */
+function ReturnTo({ refKey, count, last }: { refKey: string; count: number; last: string }) {
+  const label = passageLabel(refKey) ?? refKey;
+  const { data } = useLoad(async () => {
+    const p = await passage(refKey, await preferredBible().catch(() => null));
+    return p;
+  }, [refKey]);
+  const text = data?.text.replace(/\[\d+\]\s*/g, "").replace(/\s+/g, " ").trim();
+  const open = () => router.push({ pathname: "/search", params: { q: label } });
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Return to ${label}`} onPress={open} style={({ pressed }) => ({ marginTop: 20, opacity: pressed ? 0.85 : 1 })}>
+      <Card style={{ padding: 16, gap: 10 }}>
+        <T size={11} weight="medium" tone={color.secondary} style={{ letterSpacing: 0.4 }}>RETURN TO</T>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <T size={24} weight="semibold" tone={color.text} lines={1} style={{ flex: 1 }}>{label}</T>
+          <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: color.accentSoft, alignItems: "center", justifyContent: "center" }}>
+            <ArrowRight size={18} color={color.coral} />
+          </View>
+        </View>
+        {text ? <T size={15} tone={color.body} lines={2} style={{ lineHeight: 23 }}>“{text}”</T> : null}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          {data?.abbreviation ? (
+            <View style={{ borderRadius: 999, backgroundColor: color.sunken, paddingHorizontal: 8, paddingVertical: 3 }}>
+              <T size={11} weight="medium" tone={color.secondary}>{data.abbreviation}</T>
+            </View>
+          ) : null}
+          <T size={12} tone={color.muted} lines={1} style={{ flex: 1 }}>
+            You have written on this {count === 1 ? "once" : `${count} times`} · last {lastIn(last)}
+          </T>
+        </View>
+      </Card>
+    </Pressable>
+  );
+}
 
 export default function Home() {
   const { session } = useAuth();
   const name = displayName(session);
   const { data, error, refreshing, refresh } = useLoad(async () => {
-    const [recent, series, scriptures, badges] = await Promise.all([
+    const [recent, series, scriptures, progress, back] = await Promise.all([
       noteCards({ order: "newest", limit: 60 }),
       seriesList(3),
       recentScriptures(10).catch(() => []),
-      earned().catch(() => []),
+      loadProgress().catch(() => null),
+      returnTo().catch(() => null),
     ]);
-    const summarised = await summarisedIds(recent.slice(0, 5).map((n) => n.id)).catch(() => new Set<string>());
-    return { recent, series, scriptures, badges, summarised };
+    return { recent, series, scriptures, progress, badges: progress ? earnedBadges(progress.progress.badges) : [], back };
   });
 
   // This week (Monday to Sunday): which days have a note.
@@ -57,15 +115,15 @@ export default function Home() {
           <T size={18} weight="semibold" lines={1}>{greeting()}, {name.split(" ")[0]}</T>
           <T size={13} tone={color.secondary}>{longDate(today)}</T>
         </View>
-        <CircleButton label="Search"><Search size={20} color={color.ink} /></CircleButton>
+        <CircleButton label="Search" onPress={() => router.push("/search")}><Search size={20} color={color.ink} /></CircleButton>
       </View>
 
       {error ? <View style={{ marginTop: 24 }}><Empty title="Couldn't load your notes" body={error} /></View> : null}
       {!data && !error ? <Loading /> : null}
 
       {data && !data.recent.length ? (
-        <View style={{ marginTop: 28 }}>
-          <Empty title="Your journal is empty" body="Tap + to write your first sermon note or Bible study." />
+        <View style={{ marginTop: 60 }}>
+          <EmptyState title="Nothing written yet" body={"Start writing the moment the message begins.\nSpeaker and series can wait."} action="Start a note" onAction={() => startNote("sermon")} />
         </View>
       ) : null}
 
@@ -76,12 +134,14 @@ export default function Home() {
             {g.items.map((n, i) => (
               <Fragment key={n.id}>
                 {i ? <Divider /> : null}
-                <NoteRow note={n} chips={false} summary={!!data?.summarised?.has(n.id)} />
+                <NoteRow note={n} chips={false} />
               </Fragment>
             ))}
           </Card>
         </View>
       ))}
+
+      {data?.back ? <ReturnTo refKey={data.back.ref_key} count={data.back.note_count} last={data.back.last_referenced} /> : null}
 
       {data?.recent.length ? (
         <View style={{ marginTop: 20 }}>
@@ -113,16 +173,22 @@ export default function Home() {
         <Card style={{ marginTop: 28, paddingVertical: 20, gap: 20 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20 }}>
             <T size={16}>Badges</T>
-            <Pressable onPress={() => router.navigate("/progress")} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={() => router.push("/badges")} hitSlop={8}>
               <T size={14} tone={color.secondary}>See all</T>
             </Pressable>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
             {data.badges.slice(0, 8).map((b) => (
-              <View key={b.id} style={{ width: 95, alignItems: "center", gap: 8 }} accessible accessibilityLabel={`${b.name} badge`}>
+              <Pressable
+                key={b.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${b.name} badge`}
+                onPress={() => router.push(`/badges/${b.id}`)}
+                style={({ pressed }) => ({ width: 95, alignItems: "center", gap: 8, transform: [{ scale: pressed ? 0.95 : 1 }] })}
+              >
                 <BadgeCoin group={b.group} size={59} />
                 <T size={14} weight="semibold" style={{ textAlign: "center" }}>{b.name}</T>
-              </View>
+              </Pressable>
             ))}
           </ScrollView>
         </Card>
@@ -133,9 +199,14 @@ export default function Home() {
           <SectionHeader title="Recent Scriptures" />
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
             {data.scriptures.map((k) => (
-              <View key={k} style={{ backgroundColor: color.inverse, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 }}>
+              <Pressable
+                key={k}
+                accessibilityRole="button"
+                onPress={() => router.push({ pathname: "/search", params: { q: passageLabel(k) ?? k } })}
+                style={({ pressed }) => ({ backgroundColor: color.inverse, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, opacity: pressed ? 0.7 : 1 })}
+              >
                 <T size={12} tone={color.onInverse}>{passageLabel(k) ?? k}</T>
-              </View>
+              </Pressable>
             ))}
           </View>
         </>
@@ -159,7 +230,11 @@ export default function Home() {
               );
             })}
           </View>
+          <T size={13} tone={color.secondary}>{weekLine(daysIn, written.has(today))}</T>
         </Card>
+      ) : null}
+      {data?.progress?.fresh.length ? (
+        <BadgeEarned key={data.progress.fresh.map((b) => b.id).join()} badges={data.progress.fresh} progress={data.progress.progress} />
       ) : null}
     </Screen>
   );

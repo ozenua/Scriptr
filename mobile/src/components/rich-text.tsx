@@ -4,7 +4,7 @@ import { Fragment, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import { color, font } from "~/theme";
 
-const base = { fontFamily: font.regular, fontSize: 17, lineHeight: 27, color: color.body };
+const base = { fontFamily: font.regular, fontSize: 16, lineHeight: 26.4, color: color.text, letterSpacing: -0.32 };
 
 /** Scripture references in coral, underlined, as in the Figma editor. */
 function withRefs(text: string, key: string | number): ReactNode[] {
@@ -13,7 +13,7 @@ function withRefs(text: string, key: string | number): ReactNode[] {
   for (const m of findScriptureRefs(text)) {
     if (m.start > at) out.push(text.slice(at, m.start));
     out.push(
-      <Text key={`${key}-${m.start}`} style={{ color: color.accent, textDecorationLine: "underline" }}>
+      <Text key={`${key}-${m.start}`} style={{ color: color.accent, fontFamily: font.medium, textDecorationLine: "underline" }}>
         {text.slice(m.start, m.end)}
       </Text>,
     );

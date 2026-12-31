@@ -1,4 +1,5 @@
-import { ChevronRight, LogOut, User } from "lucide-react-native";
+import { router } from "expo-router";
+import { ChevronRight, LogOut, Trash2, User } from "lucide-react-native";
 import { Alert, Linking, Pressable, View } from "react-native";
 import { Screen } from "~/components/screen";
 import { Card, Divider, T } from "~/components/ui";
@@ -33,6 +34,8 @@ export default function Settings() {
         </View>
       </Card>
       <Card style={{ marginTop: 16 }}>
+        <Row icon={<Trash2 size={20} color={color.ink} />} label="Trash" onPress={() => router.push("/trash")} />
+        <Divider />
         <Row icon={<User size={20} color={color.ink} />} label="All settings (on the web)" onPress={() => Linking.openURL(`${web}/settings`)} />
         <Divider />
         <Row

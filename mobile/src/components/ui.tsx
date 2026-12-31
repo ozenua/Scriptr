@@ -34,14 +34,14 @@ export function Chip({ label, tone = "plain" }: { label: string; tone?: "plain" 
 }
 
 /** Round 44pt button: white on the grey page, used for search, back and menu. */
-export function CircleButton({ children, label, onPress, tone = "surface" }: { children: ReactNode; label: string; onPress?: () => void; tone?: "surface" | "hairline" }) {
+export function CircleButton({ children, label, onPress, tone = "surface" }: { children: ReactNode; label: string; onPress?: () => void; tone?: "surface" | "hairline" | "sunken" | "field" }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={6}
-      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: tone === "surface" ? color.surface : color.hairline, opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: tone === "surface" ? color.surface : tone === "sunken" ? color.sunken : tone === "field" ? color.field : color.hairline, opacity: pressed ? 0.6 : 1 })}
     >
       {children}
     </Pressable>
@@ -50,7 +50,7 @@ export function CircleButton({ children, label, onPress, tone = "surface" }: { c
 
 export function BackButton({ onPress }: { onPress: () => void }) {
   return (
-    <CircleButton label="Back" onPress={onPress} tone="hairline">
+    <CircleButton label="Back" onPress={onPress} tone="sunken">
       <ChevronLeft size={22} color={color.ink} />
     </CircleButton>
   );

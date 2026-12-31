@@ -31,7 +31,9 @@
         {
           "backgroundColor": "#f7f7f7"
         }
-      ]
+      ],
+      "expo-audio",
+      "@react-native-community/datetimepicker"
     ],
     "scheme": "scriptr",
     "backgroundColor": "#f7f7f7",

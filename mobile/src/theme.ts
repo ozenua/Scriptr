@@ -16,6 +16,20 @@ export const color = {
   study: "#a150ff",
   studyTint: "#f3edff",
   danger: "#c62828",
+  // Editor and sheet greys from the sermon note frames.
+  text: "#1a1a1a",
+  icon: "#292d32",
+  muted: "#a0a0a0",
+  grey: "#8a8a8a",
+  field: "#f7f7f7",
+  sep: "#f0f0f0",
+  rule: "#efefef",
+  tray: "#f2f2f2",
+  segTrack: "#e4e4e4",
+  grabber: "#e0e0e0",
+  trayGrabber: "#c9c9c9",
+  coralLight: "#ffb399",
+  scrim: "rgba(0,0,0,0.32)",
 } as const;
 
 export const font = {

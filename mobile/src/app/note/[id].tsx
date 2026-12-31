@@ -1,18 +1,29 @@
 import { EditorKeyboardAvoidingView, useBridgeState, useScrollToCaret, type CaretScrollView } from "@10play/tentap-editor";
+import {
+  RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState,
+} from "expo-audio";
 import { router, useLocalSearchParams } from "expo-router";
-import { BookOpen, Layers, MapPin, Mic, Tag } from "lucide-react-native";
+import { BookOpen, Check, ChevronDown, EllipsisVertical, MapPin, Mic, Plus, Tag, User } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Alert, ScrollView, TextInput, View } from "react-native";
+import { ActionSheetIOS, Alert, Keyboard, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { parseSingleRef, refKey } from "@shared/scripture/parse";
 import type { TiptapDoc } from "@shared/types";
 import { BodyEditor, useBodyEditor } from "~/components/body-editor";
-import { EditorToolbar } from "~/components/editor-toolbar";
+import { EditorToolbar, FormatTray, ScriptureTray, type Tray } from "~/components/editor-toolbar";
 import { RichText } from "~/components/rich-text";
-import { BackButton, Empty, Loading, T } from "~/components/ui";
+import {
+  chipText, DetailsSheet, LocationSheet, MetaChip, PhotoSheet, PreviewSheet, RecordingBar, RecordingCardView, SummaryCard, type RecordingCard,
+} from "~/components/sermon";
+import { MenuRow, MenuSep, Popover, type Anchor } from "~/components/sheet";
+import { BackButton, CircleButton, Empty, Loading, T } from "~/components/ui";
 import { ApiError } from "~/lib/api";
-import { EMPTY_DOC, sameDoc, unsupportedTypes } from "~/lib/doc";
-import { getNote, longDate, passageLabel, saveNote, type FullNote, type SavePatch } from "~/lib/notes";
+import { docText, EMPTY_DOC, paragraphs, sameDoc, unsupportedTypes } from "~/lib/doc";
+import { cmd, run } from "~/lib/editor-commands";
+import { recentScriptures } from "~/lib/home";
+import { getNote, longDate, passageLabel, saveNote, seriesList, type FullNote, type SavePatch, type SeriesCard } from "~/lib/notes";
+import { transcribe, uploadRecording } from "~/lib/recording";
+import { createSeries, recentPreachers, setNoteSeries, trashNote } from "~/lib/sermon";
 import { color, font, track } from "~/theme";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -30,7 +41,7 @@ const chipInput = { fontFamily: font.medium, fontSize: 15, color: color.ink, min
 
 /** Loads the note, then mounts the editor with its content. "Load the latest" remounts it. */
 export default function NoteScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, record } = useLocalSearchParams<{ id: string; record?: string }>();
   const insets = useSafeAreaInsets();
   const [note, setNote] = useState<FullNote | null>(null);
   const [missing, setMissing] = useState(false);
@@ -49,10 +60,13 @@ export default function NoteScreen() {
 
   if (missing) return <View style={{ flex: 1, paddingTop: insets.top + 60, padding: 20 }}><Empty title="Note not found" body="It may have been deleted." /></View>;
   if (!note) return <View style={{ flex: 1, paddingTop: insets.top }}><Loading /></View>;
-  return <NoteEditor key={loads} initial={note} reload={load} />;
+  return <NoteEditor key={loads} initial={note} reload={load} autoRecord={record === "1" && loads === 1} />;
 }
 
-function NoteEditor({ initial, reload }: { initial: FullNote; reload: () => Promise<void> }) {
+/** Speech at 32 kbps mono: small files, and what the web records at. */
+const VOICE = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 32000, sampleRate: 22050, isMeteringEnabled: true };
+
+function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote; reload: () => Promise<void>; autoRecord?: boolean }) {
   const insets = useSafeAreaInsets();
   const [note, setNote] = useState(initial);
   const [passage, setPassage] = useState(passageLabel(initial.primary_scripture) ?? "");
@@ -114,10 +128,10 @@ function NoteEditor({ initial, reload }: { initial: FullNote; reload: () => Prom
     change(patch);
   };
 
-  // Only count body changes once the user has been in the editor, so opening a
-  // note never rewrites it, even if the editor normalises the document.
+  // Only count body changes once the user has been in the editor (or used a tray),
+  // so opening a note never rewrites it, even if the editor normalises the document.
   const touched = useRef(false);
-  const editor = useBodyEditor(initial.content ?? EMPTY_DOC, sermon ? "What is the Word saying today?" : "Start your study…", (doc) => {
+  const editor = useBodyEditor(initial.content ?? EMPTY_DOC, sermon ? "Start writing. Any scripture you mention gets linked for you." : "Start your study…", (doc) => {
     if (!touched.current || sameDoc(doc, lastDoc.current)) return;
     lastDoc.current = doc;
     change({ content: doc });
@@ -125,87 +139,285 @@ function NoteEditor({ initial, reload }: { initial: FullNote; reload: () => Prom
   useScrollToCaret(editor, scrollRef);
   const { isFocused: focused, isReady } = useBridgeState(editor);
   if (focused) touched.current = true;
+  /** For changes made from the app's own controls (trays, inserts) rather than typing. */
+  const edit = (chain: string) => {
+    touched.current = true;
+    run(editor, chain);
+  };
 
   // Save straight away when leaving the screen.
   useEffect(() => () => void flush(), [flush]);
 
-  const status = state === "saving" ? "Saving…" : state === "saved" ? "Saved" : state === "error" ? "Not saved" : "";
+  /* ---------- trays (take the keyboard's place) ---------- */
+  const [tray, setTray] = useState<Tray>(null);
+  const [keyboard, setKeyboard] = useState(336);
+  useEffect(() => {
+    const sub = Keyboard.addListener("keyboardWillShow", (e) => {
+      setKeyboard(e.endCoordinates.height);
+      setTray(null);
+    });
+    return () => sub.remove();
+  }, []);
+  const [recent, setRecent] = useState<string[]>([]);
+  useEffect(() => {
+    if (tray === "scripture") recentScriptures(8).then((keys) => setRecent(keys.map((k) => passageLabel(k) ?? k))).catch(() => undefined);
+    if (tray) touched.current = true;
+  }, [tray]);
+  const dismiss = () => {
+    setTray(null);
+    editor.blur();
+    Keyboard.dismiss();
+  };
+
+  /* ---------- menus under the chips ---------- */
+  const [menu, setMenu] = useState<{ kind: "series" | "preacher"; anchor: Anchor } | null>(null);
+  // RN 0.88 types View refs as elements; the native instance has measureInWindow.
+  type Measurable = { measureInWindow(cb: (x: number, y: number, w: number, h: number) => void): void };
+  const seriesChip = useRef<Measurable | null>(null);
+  const preacherChip = useRef<Measurable | null>(null);
+  const openMenu = (kind: "series" | "preacher") => {
+    const target = (kind === "series" ? seriesChip : preacherChip).current;
+    target?.measureInWindow((x, y, width, height) => setMenu({ kind, anchor: { x, y, width, height } }));
+  };
+
+  const [series, setSeries] = useState<SeriesCard[]>([]);
+  const [newSeries, setNewSeries] = useState<string | null>(null);
+  useEffect(() => {
+    if (menu?.kind === "series") seriesList(20).then(setSeries).catch(() => undefined);
+    if (menu?.kind !== "series") setNewSeries(null);
+  }, [menu?.kind]);
+  const pickSeries = async (s: { id: string; title: string } | null) => {
+    setMenu(null);
+    const before = note.series;
+    setNote((n) => ({ ...n, series: s }));
+    try {
+      await setNoteSeries(note.id, s?.id ?? null);
+    } catch (e) {
+      setNote((n) => ({ ...n, series: before }));
+      Alert.alert("Couldn't change the series", e instanceof Error ? e.message : "Try again.");
+    }
+  };
+  const addSeries = async () => {
+    try {
+      const s = await createSeries(newSeries ?? "");
+      await pickSeries(s);
+    } catch (e) {
+      Alert.alert("Couldn't add the series", e instanceof Error ? e.message : "Try again.");
+    }
+  };
+
+  const [preacherDraft, setPreacherDraft] = useState<string | null>(null);
+  const [preachers, setPreachers] = useState<string[]>([]);
+  const editPreacher = () => {
+    setPreacherDraft(note.minister_name ?? "");
+    recentPreachers().then(setPreachers).catch(() => undefined);
+    setTimeout(() => openMenu("preacher"), 50);
+  };
+  const savePreacher = (name: string | null) => {
+    const v = name?.trim() || null;
+    setPreacherDraft(null);
+    setMenu(null);
+    if (v !== (note.minister_name ?? null)) editField({ minister_name: v });
+  };
+  const typed = preacherDraft?.trim() ?? "";
+  const matches = preachers.filter((p) => !typed || (p.toLowerCase().includes(typed.toLowerCase()) && p.toLowerCase() !== typed.toLowerCase())).slice(0, 4);
+
+  /* ---------- sheets ---------- */
+  const [sheet, setSheet] = useState<"details" | "location" | "photo" | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const more = () => {
+    const trash = () =>
+      Alert.alert("Move this note to the trash?", "You can restore it from the trash on the web.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Move to trash", style: "destructive", onPress: async () => {
+          try {
+            pending.current = {};
+            await trashNote(note.id);
+            router.back();
+          } catch (e) {
+            Alert.alert("Couldn't move it", e instanceof Error ? e.message : "Try again.");
+          }
+        } },
+      ]);
+    // Note details holds the sermon fields; a study's passage and theme are edited in its chips.
+    const actions: [string, () => void][] = [...(sermon ? [["Note details", () => setSheet("details")] as [string, () => void]] : []), ["Move to trash", trash]];
+    const options = [...actions.map((a) => a[0]), "Cancel"];
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions({ options, cancelButtonIndex: actions.length, destructiveButtonIndex: actions.length - 1 }, (i) => actions[i]?.[1]());
+    } else {
+      Alert.alert("Note", undefined, [...actions.map(([text, onPress]) => ({ text, onPress })), { text: "Cancel", style: "cancel" as const }]);
+    }
+  };
+
+  /* ---------- recording ---------- */
+  const recorder = useAudioRecorder(VOICE);
+  const rec = useAudioRecorderState(recorder, 150);
+  const [levels, setLevels] = useState<number[]>([]);
+  const [card, setCard] = useState<RecordingCard | null>(null);
+  const started = useRef("");
+  useEffect(() => {
+    if (!rec.isRecording) return;
+    const db = rec.metering ?? -60;
+    setLevels((l) => [...l.slice(-40), Math.max(0, Math.min(1, (db + 55) / 55))]);
+  }, [rec.durationMillis, rec.isRecording, rec.metering]);
+
+  const startRecording = async () => {
+    try {
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm.granted) return Alert.alert("Microphone is off", "Allow microphone access for Scriptr in Settings to record the sermon.");
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      started.current = new Date().toISOString();
+      setLevels([]);
+      recorder.record();
+    } catch (e) {
+      Alert.alert("Recording couldn't start", e instanceof Error ? e.message : "Try again.");
+    }
+  };
+
+  const finish = async (uri: string, ms: number) => {
+    setCard({ ms, uri, status: "uploading" });
+    try {
+      const id = await uploadRecording(note.id, uri, ms, started.current);
+      setCard({ ms, uri, status: "transcribing" });
+      const t = await transcribe(id);
+      if (t.content?.trim()) edit(cmd.append([{ type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Transcript" }] }, ...paragraphs(t.content)]));
+      setCard({ ms, uri, status: "added" });
+    } catch (e) {
+      setCard({ ms, uri, status: "error", error: e instanceof Error ? e.message : undefined });
+    }
+  };
+
+  // "Record a sermon" from the + menu opens a new note already recording.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoRecord || autoStarted.current) return;
+    autoStarted.current = true;
+    startRecording();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRecord]);
+
+  const stopRecording = async () => {
+    const ms = rec.durationMillis;
+    await recorder.stop();
+    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
+    if (recorder.uri) finish(recorder.uri, ms);
+  };
+
+  const player = useAudioPlayer(card?.uri ?? null);
+  const playback = useAudioPlayerStatus(player);
+  const play = () => {
+    if (playback.playing) return player.pause();
+    if (playback.didJustFinish || (playback.duration && playback.currentTime >= playback.duration - 0.2)) player.seekTo(0);
+    player.play();
+  };
+
+  const status = rec.isRecording ? "Recording" : state === "saving" ? "Saving…" : state === "saved" ? "Saved" : state === "error" ? "Not saved" : "";
+  const showToolbar = editable && (focused || !!tray);
 
   return (
     <EditorKeyboardAvoidingView style={{ flex: 1, backgroundColor: color.surface }}>
-      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 20, paddingBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <BackButton onPress={() => { flush(); router.back(); }} />
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <T size={13} tone={state === "error" ? color.danger : color.faint}>{status}</T>
+          <T size={13} tone={state === "error" ? color.danger : color.muted}>{status}</T>
           {!sermon ? (
             <View style={{ backgroundColor: color.studyTint, borderRadius: 999, paddingHorizontal: 12, height: 30, justifyContent: "center" }}>
               <T size={13} weight="medium" tone={color.study}>Study</T>
             </View>
           ) : null}
+          <View style={{ width: 40, height: 40 }}>
+            <CircleButton label="More" tone="field" onPress={more}>
+              <EllipsisVertical size={20} color={color.ink} />
+            </CircleButton>
+          </View>
         </View>
       </View>
 
-      <ScrollView ref={scrollRef as never} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 48 }}>
+      <ScrollView ref={scrollRef as never} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 48 }}>
         <TextInput
           value={note.title}
           onChangeText={(title) => editField({ title })}
           placeholder={sermon ? "Sermon title" : "Study title"}
-          placeholderTextColor={color.faint}
+          placeholderTextColor="#c8c8c8"
+          selectionColor={color.coral}
           multiline
           scrollEnabled={false}
-          style={{ fontFamily: font.bold, fontSize: 28, lineHeight: 34, letterSpacing: track(28), color: color.ink, paddingTop: 8, paddingBottom: 4 }}
+          style={{ fontFamily: font.semibold, fontSize: 28, lineHeight: 33.6, letterSpacing: track(28), color: color.ink, paddingTop: 0, paddingBottom: 0 }}
         />
-        <T size={14} tone={color.faint}>{longDate(note.note_date)}</T>
+        <T size={13} tone={color.muted} style={{ marginTop: 14 }}>{longDate(note.note_date)}</T>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }} keyboardShouldPersistTaps="handled">
-          {sermon ? (
-            <>
-              <Chip icon={<Mic size={16} color={color.coral} />}>
-                <TextInput value={note.minister_name ?? ""} onChangeText={(v) => editField({ minister_name: v || null })} placeholder="Minister" placeholderTextColor={color.faint} style={chipInput} />
-              </Chip>
-              {note.series ? (
-                <Chip icon={<Layers size={16} color={color.secondary} />}>
-                  <T size={15} weight="medium" lines={1}>{note.series.title}</T>
-                </Chip>
-              ) : null}
-              <Chip icon={<MapPin size={16} color={color.secondary} />}>
-                <TextInput value={note.location ?? ""} onChangeText={(v) => editField({ location: v || null })} placeholder="Location" placeholderTextColor={color.faint} style={chipInput} />
-              </Chip>
-            </>
-          ) : (
-            <>
-              <Chip dark icon={<BookOpen size={16} color={color.onInverse} />}>
-                <TextInput
-                  value={passage}
-                  onChangeText={setPassage}
-                  onEndEditing={() => {
-                    const ref = passage.trim() ? parseSingleRef(passage) : null;
-                    if (passage.trim() && !ref) return Alert.alert("Couldn't read that passage", "Try something like Romans 8:28.");
-                    const key = ref ? refKey(ref) : null;
-                    setPassage(key ? passageLabel(key) ?? passage : "");
-                    if (key !== note.primary_scripture) editField({ primary_scripture: key });
-                  }}
-                  placeholder="Passage"
-                  placeholderTextColor="#9aa1a9"
-                  autoCapitalize="words"
-                  style={[chipInput, { color: color.onInverse }]}
-                />
-              </Chip>
-              <Chip icon={<Tag size={16} color={color.study} />}>
-                <TextInput value={note.study_topic ?? ""} onChangeText={(v) => editField({ study_topic: v || null })} placeholder="Theme" placeholderTextColor={color.faint} style={chipInput} />
-              </Chip>
-            </>
-          )}
-        </ScrollView>
+        {sermon ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 14 }}>
+            <View ref={preacherChip as never} collapsable={false}>
+              {preacherDraft !== null ? (
+                <View style={{ height: 34, borderRadius: 32, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1.5, borderColor: color.coral, backgroundColor: color.surface }}>
+                  <Mic size={16} color={color.coral} />
+                  <TextInput
+                    autoFocus
+                    value={preacherDraft}
+                    onChangeText={setPreacherDraft}
+                    placeholder="Preacher"
+                    placeholderTextColor={color.muted}
+                    selectionColor={color.coral}
+                    autoCapitalize="words"
+                    returnKeyType="done"
+                    onSubmitEditing={() => savePreacher(preacherDraft)}
+                    style={[chipText, { width: 150, paddingVertical: 0 }]}
+                  />
+                </View>
+              ) : (
+                <MetaChip label={note.minister_name ? `Preacher: ${note.minister_name}` : "Add preacher"} onPress={editPreacher}>
+                  <Mic size={16} color={note.minister_name ? color.coral : color.grey} />
+                  <T size={14} weight="medium" tone={note.minister_name ? color.text : color.grey} lines={1} style={{ maxWidth: 114 }}>{note.minister_name || "Add preacher"}</T>
+                </MetaChip>
+              )}
+            </View>
+            <View ref={seriesChip as never} collapsable={false}>
+              <MetaChip label={note.series ? `Series: ${note.series.title}` : "Choose a series"} onPress={() => openMenu("series")} active={menu?.kind === "series"}>
+                <T size={14} weight="medium" tone={note.series ? color.text : color.grey} lines={1} style={{ maxWidth: 88 }}>{note.series?.title ?? "Series"}</T>
+                <ChevronDown size={14} color={color.grey} />
+              </MetaChip>
+            </View>
+            <MetaChip square label={note.location ? `Location: ${note.location}` : "Add location"} active={!!note.location} onPress={() => setSheet("location")}>
+              <MapPin size={16} color={note.location ? color.coral : color.grey} />
+            </MetaChip>
+          </View>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }} keyboardShouldPersistTaps="handled">
+            <Chip dark icon={<BookOpen size={16} color={color.onInverse} />}>
+              <TextInput
+                value={passage}
+                onChangeText={setPassage}
+                onEndEditing={() => {
+                  const ref = passage.trim() ? parseSingleRef(passage) : null;
+                  if (passage.trim() && !ref) return Alert.alert("Couldn't read that passage", "Try something like Romans 8:28.");
+                  const key = ref ? refKey(ref) : null;
+                  setPassage(key ? passageLabel(key) ?? passage : "");
+                  if (key !== note.primary_scripture) editField({ primary_scripture: key });
+                }}
+                placeholder="Passage"
+                placeholderTextColor="#9aa1a9"
+                autoCapitalize="words"
+                style={[chipInput, { color: color.onInverse }]}
+              />
+            </Chip>
+            <Chip icon={<Tag size={16} color={color.study} />}>
+              <TextInput value={note.study_topic ?? ""} onChangeText={(v) => editField({ study_topic: v || null })} placeholder="Theme" placeholderTextColor={color.faint} style={chipInput} />
+            </Chip>
+          </ScrollView>
+        )}
 
-        <View style={{ height: 1, backgroundColor: color.hairline, marginTop: 18, marginBottom: 16 }} />
+        <View style={{ height: 1, backgroundColor: color.rule, marginTop: 23, marginBottom: rec.isRecording ? 18 : 23 }} />
+
+        {rec.isRecording ? <RecordingBar ms={rec.durationMillis} levels={levels} onStop={stopRecording} /> : null}
 
         {editable ? (
-          <View style={{ minHeight: 320 }}>
+          <View style={{ minHeight: 200 }}>
             {/* The editor takes a few seconds to start, so show the text meanwhile. */}
             {!isReady ? <RichText doc={initial.content} /> : null}
             <View style={isReady ? null : { position: "absolute", left: 0, right: 0, top: 0, opacity: 0 }}>
-              <BodyEditor editor={editor} />
+              <BodyEditor editor={editor} onRef={(key) => { editor.blur(); setTray(null); setPreview(key); }} />
             </View>
           </View>
         ) : (
@@ -218,8 +430,92 @@ function NoteEditor({ initial, reload }: { initial: FullNote; reload: () => Prom
             <RichText doc={initial.content} />
           </>
         )}
+
+        {sermon && !focused && !tray ? (
+          <View style={{ gap: 12, marginTop: 24 }}>
+            {card ? <RecordingCardView card={card} playing={playback.playing} onPlay={play} onRetry={() => finish(card.uri, card.ms)} /> : null}
+            {editable ? <SummaryCard text={() => docText(lastDoc.current)} onAdd={(b) => edit(cmd.append([{ type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Summary" }] }, { type: "bulletList", content: b.map((t) => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: t }] }] })) }]))} /> : null}
+          </View>
+        ) : null}
       </ScrollView>
-      {editable ? <EditorToolbar editor={editor} /> : null}
+
+      {showToolbar ? (
+        <EditorToolbar
+          editor={editor}
+          tray={tray}
+          onTray={setTray}
+          recording={rec.isRecording}
+          onMic={() => (rec.isRecording ? stopRecording() : startRecording())}
+          onPhoto={() => { editor.blur(); setTray(null); setSheet("photo"); }}
+          onDismiss={dismiss}
+        />
+      ) : null}
+      {tray === "format" ? <FormatTray editor={editor} height={keyboard} /> : null}
+      {tray === "scripture" ? <ScriptureTray editor={editor} height={keyboard} recent={recent} onDone={() => setTray(null)} /> : null}
+
+      {/* Dropdowns under the preacher and series chips. */}
+      <Popover anchor={menu?.kind === "preacher" ? menu.anchor : null} width={280} onClose={() => savePreacher(preacherDraft)}>
+        {matches.length ? <View style={{ paddingLeft: 14, paddingTop: 6, paddingBottom: 4 }}><T size={11} weight="semibold" tone={color.muted}>RECENT</T></View> : null}
+        {matches.map((p) => <MenuRow key={p} label={p} icon={<User size={16} color={color.grey} />} onPress={() => savePreacher(p)} />)}
+        {matches.length && typed ? <MenuSep /> : null}
+        {typed ? <MenuRow label={`Use “${typed}”`} weight="medium" tone={color.coral} icon={<Plus size={16} color={color.coral} />} onPress={() => savePreacher(typed)} /> : null}
+        {!matches.length && !typed ? <MenuRow label="Type the preacher's name" tone={color.muted} /> : null}
+      </Popover>
+      <Popover anchor={menu?.kind === "series" ? menu.anchor : null} width={220} onClose={() => setMenu(null)}>
+        <MenuRow label="No series" onPress={() => pickSeries(null)} right={!note.series ? <Check size={16} color={color.coral} /> : null} />
+        <ScrollView style={{ maxHeight: 220 }} keyboardShouldPersistTaps="handled">
+          {series.map((s) => {
+            const on = s.id === note.series?.id;
+            return <MenuRow key={s.id} label={s.title} weight={on ? "medium" : "regular"} onPress={() => pickSeries(s)} right={on ? <Check size={16} color={color.coral} /> : null} />;
+          })}
+        </ScrollView>
+        <MenuSep />
+        {newSeries === null ? (
+          <MenuRow label="New series" tone={color.coral} icon={<Plus size={16} color={color.coral} />} onPress={() => setNewSeries("")} />
+        ) : (
+          <View style={{ height: 52, paddingLeft: 14, paddingRight: 6, flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <TextInput
+              autoFocus
+              value={newSeries}
+              onChangeText={setNewSeries}
+              placeholder="Series name"
+              placeholderTextColor={color.muted}
+              selectionColor={color.coral}
+              autoCapitalize="words"
+              returnKeyType="done"
+              onSubmitEditing={addSeries}
+              style={{ flex: 1, fontFamily: font.regular, fontSize: 15, color: color.text, letterSpacing: track(15), paddingVertical: 0 }}
+            />
+            <Pressable accessibilityRole="button" disabled={!newSeries.trim()} onPress={addSeries} style={{ height: 36, borderRadius: 18, paddingHorizontal: 16, justifyContent: "center", backgroundColor: color.coral, opacity: newSeries.trim() ? 1 : 0.5 }}>
+              <T size={14} weight="medium" tone="#fff">Add</T>
+            </Pressable>
+          </View>
+        )}
+      </Popover>
+
+      <DetailsSheet
+        visible={sheet === "details"}
+        onClose={() => setSheet(null)}
+        preacher={note.minister_name}
+        series={note.series?.title ?? null}
+        location={note.location}
+        date={note.note_date}
+        onPreacher={() => { setSheet(null); setTimeout(editPreacher, 280); }}
+        onSeries={() => { setSheet(null); setTimeout(() => openMenu("series"), 280); }}
+        onLocation={() => setSheet("location")}
+        onDate={(note_date) => editField({ note_date })}
+      />
+      <LocationSheet visible={sheet === "location"} onClose={() => setSheet(null)} onPick={(location) => { setSheet(null); if (location !== note.location) editField({ location }); }} />
+      <PhotoSheet visible={sheet === "photo"} onClose={() => setSheet(null)} onText={(text) => { setSheet(null); edit(cmd.insert(paragraphs(text))); }} />
+      <PreviewSheet
+        refKey={preview}
+        noteId={note.id}
+        onClose={() => setPreview(null)}
+        onInsert={(p) => {
+          setPreview(null);
+          edit(cmd.after([{ type: "blockquote", content: [{ type: "paragraph", content: [{ type: "text", text: `${p.text.replace(/\[\d+\]\s*/g, "").trim()} — ${p.reference} (${p.abbreviation})` }] }] }]));
+        }}
+      />
     </EditorKeyboardAvoidingView>
   );
 }

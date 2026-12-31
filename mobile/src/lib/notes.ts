@@ -14,9 +14,12 @@ export interface NoteCard {
   snippet: string;
   series: { id: string; title: string } | null;
   scriptureCount: number;
+  study_topic: string | null;
+  /** Has a finished AI summary (shows the coral Summary chip). */
+  summary: boolean;
 }
 
-const CARD = "id, title, note_type, note_date, minister_name, primary_scripture, updated_at, content_text, series:series_id(id, title), note_scriptures(source_type)";
+const CARD = "id, title, note_type, note_date, minister_name, primary_scripture, study_topic, updated_at, content_text, series:series_id(id, title), note_scriptures(source_type)";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function toCard(n: any): NoteCard {
@@ -31,17 +34,30 @@ function toCard(n: any): NoteCard {
     snippet: String(n.content_text ?? "").replace(/\s+/g, " ").trim().slice(0, 160),
     series: Array.isArray(n.series) ? (n.series[0] ?? null) : (n.series ?? null),
     scriptureCount: (n.note_scriptures ?? []).filter((s: { source_type: string }) => s.source_type !== "removed").length,
+    study_topic: n.study_topic ?? null,
+    summary: false,
   };
 }
 
-export async function noteCards(opts: { type?: NoteType; limit?: number; seriesId?: string; order?: "newest" | "oldest" | "updated" } = {}) {
+export type NoteOrder = "newest" | "oldest" | "title" | "updated";
+
+export async function noteCards(opts: { type?: NoteType; limit?: number; seriesId?: string; order?: NoteOrder } = {}) {
   let q = supabase.from("notes").select(CARD).is("deleted_at", null);
   if (opts.type) q = q.eq("note_type", opts.type);
   if (opts.seriesId) q = q.eq("series_id", opts.seriesId);
   if (opts.order === "newest" || opts.order === "oldest") q = q.order("note_date", { ascending: opts.order === "oldest" });
+  if (opts.order === "title") q = q.order("title", { ascending: true });
   const { data, error } = await q.order("updated_at", { ascending: false }).limit(opts.limit ?? 100);
   if (error) throw new Error(error.message);
-  return (data ?? []).map(toCard);
+  const cards = (data ?? []).map(toCard);
+  // Untitled notes sort last under Title A–Z.
+  if (opts.order === "title") cards.sort((a, b) => (!a.title.trim() ? 1 : 0) - (!b.title.trim() ? 1 : 0) || a.title.localeCompare(b.title, undefined, { sensitivity: "base" }));
+  if (cards.length) {
+    const { data: ready } = await supabase.from("ai_insights").select("target_id").eq("scope", "note_summary").eq("status", "ready").in("target_id", cards.map((c) => c.id));
+    const done = new Set((ready ?? []).map((r) => r.target_id as string));
+    for (const c of cards) c.summary = done.has(c.id);
+  }
+  return cards;
 }
 
 export interface SeriesCard {

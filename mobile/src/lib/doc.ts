@@ -28,3 +28,25 @@ export function sameDoc(a: unknown, b: unknown) {
     Array.isArray(v) ? v.map(norm) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v as object).filter(([, x]) => x !== undefined && x !== null).sort(([x], [y]) => x.localeCompare(y)).map(([k, x]) => [k, norm(x)])) : v;
   return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
 }
+
+/** Plain text of a document, one line per block, for summaries. */
+export function docText(doc: TiptapDoc | null | undefined): string {
+  const lines: string[] = [];
+  const walk = (n: TiptapDoc) => {
+    if (n.type === "text") return void (lines[lines.length - 1] += n.text ?? "");
+    if (n.type === "hardBreak") return void (lines[lines.length - 1] += "\n");
+    if (n.type === "paragraph" || n.type === "heading") lines.push("");
+    n.content?.forEach(walk);
+  };
+  if (doc) walk(doc);
+  return lines.filter((l) => l.trim()).join("\n");
+}
+
+/** Paragraphs for inserting plain text (a transcript, a read photo) into the editor. */
+export function paragraphs(text: string): TiptapDoc[] {
+  return text
+    .split(/\n\s*\n|\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => ({ type: "paragraph", content: [{ type: "text", text: p }] }));
+}
