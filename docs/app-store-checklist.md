@@ -3,7 +3,7 @@
 Review this after every commit that lands on `main`. Tick what's done, add the commit,
 and update the score at the top. Anything marked **Blocker** gets the app rejected.
 
-**Score: 16 / 42 done · 1 blocker open** · last reviewed 2027-01-01 (demo account filled)
+**Score: 19 / 42 done · 1 blocker open** · last reviewed 2027-01-01 (permission texts)
 
 Legend: `[x]` done · `[ ]` to do · `[~]` partly done (see note)
 
@@ -30,8 +30,8 @@ Scriptr has groups, shared notes, friends and encouragements, so Apple treats it
 - [x] Privacy Policy at `/privacy`, linked in Settings › About and at sign-up. Operator and contact set in `src/lib/legal.ts`. Add the URL in App Store Connect when the app record exists.
 - [x] AI consent: before the first summary (note or series), transcript or photo reading, the app says what's sent to which service (Google Gemini, Cloudflare) and asks. Kept on the account as `ai_consent`; turn off in Settings › AI features. Declining keeps a recording, with a tap to transcribe later. (The web app doesn't ask yet.)
 - [ ] App Privacy "nutrition label" filled in App Store Connect. Data collected: email, name, phone number (optional), contacts (checked, not stored), coarse location (sermon place), photos, audio, user content, identifiers. Tracking: none.
-- [~] Permission strings say why, in plain words. Contacts has one. **Missing custom text** for microphone (`expo-audio`), location (`expo-location`), photos/camera (`expo-image-picker`); the defaults are vague and get rejected. Add them in `app.json` plugins.
-- [ ] Ask for each permission only when the feature is used (check notifications are not asked at launch)
+- [x] Permission strings say why, in plain words, in `app.json`: microphone (record a sermon), camera and photos (profile picture, handwritten notes), location when in use (“Use my current location”), contacts. The unused “always” location, motion and precise-location prompts are removed; Android no longer asks to write contacts. Takes effect in the next build, not in Expo Go.
+- [x] Each permission is asked only when its feature is used; notifications only when Reminders are turned on
 - [x] Data export (Settings › Export) and "What others can see" controls
 - [ ] Privacy manifest: confirm `eas build` output includes `PrivacyInfo.xcprivacy` with reasons for AsyncStorage/UserDefaults, file timestamps and disk space (Expo adds these for its modules; check third-party ones like TenTap and AsyncStorage)
 
@@ -52,7 +52,7 @@ Scriptr has groups, shared notes, friends and encouragements, so Apple treats it
 - [x] EAS project and `eas.json` build profiles (development, preview, production; uncommitted)
 - [x] Over-the-air updates on channel `production`
 - [ ] Splash screen uses the new brand (still the Expo default image)
-- [ ] `ITSAppUsesNonExemptEncryption: false` in `ios.infoPlist` (only standard HTTPS), so builds skip the export question
+- [x] `ITSAppUsesNonExemptEncryption: false` in `ios.infoPlist` (only standard HTTPS), so builds skip the export question
 - [ ] Apple Developer Program membership and the app record in App Store Connect
 - [ ] First `eas build --platform ios --profile production` succeeds and installs through TestFlight
 - [ ] Bundled Bible translations: licence for each is free for app distribution, with credits shown in the app
@@ -76,3 +76,4 @@ Scriptr has groups, shared notes, friends and encouragements, so Apple treats it
 | 2027-01-01 | AI consent | 15 / 42, 2 blockers |
 | 2027-01-01 | password reset | 16 / 42, 1 blocker |
 | 2027-01-01 | demo account filled | 16 / 42, 1 blocker (enter the login in App Store Connect) |
+| 2027-01-01 | permission texts | 19 / 42, 1 blocker |
