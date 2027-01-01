@@ -1,15 +1,16 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft, ChevronRight, Link2, LogOut, MoreVertical, Pencil, Plus, RefreshCw, Trash2, UserMinus, Shield } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, Flag, Link2, LogOut, MoreVertical, Pencil, Plus, RefreshCw, Trash2, UserMinus, Shield } from "lucide-react-native";
 import { useState } from "react";
 import { Alert, Pressable, Share, View } from "react-native";
 import { Avatar, AvatarStack, Bar, ChoiceChip, ErrorLine, Field, SheetButton, SheetHead } from "~/components/community";
+import { confirmBlock, ReportSheet } from "~/components/safety";
 import { Screen } from "~/components/screen";
 import { Sheet, SheetRow } from "~/components/sheet";
 import { Card, Loading, T } from "~/components/ui";
 import {
   challengeStatus, createChallenge, deleteChallenge, deleteGroup, describeChallenge, firstName, groupShare, inviteLink, KIND_LABEL, leaveGroup,
   loadGroup, newGroupCode, removeMember, scoreChallenge, setMemberRole, updateGroup,
-  type Challenge, type ChallengeKind, type GroupDetail, type GroupMember,
+  type Challenge, type ChallengeKind, type GroupDetail, type GroupMember, type ReportTarget,
 } from "~/lib/community";
 import { localISO } from "~/lib/notes";
 import { useLoad } from "~/lib/use-load";
@@ -29,6 +30,9 @@ export default function GroupScreen() {
   const [open, setOpen] = useState<Open>(null);
   const [allMembers, setAllMembers] = useState(false);
   const close = () => setOpen(null);
+  const [report, setReport] = useState<ReportTarget | null>(null);
+  // A sheet can't open while another is still closing on iOS.
+  const reportAfter = (t: ReportTarget) => { setOpen(null); setTimeout(() => setReport(t), 280); };
 
   if (!data) {
     return (
@@ -133,9 +137,14 @@ export default function GroupScreen() {
           <SheetRow icon={<Trash2 size={19} color={color.danger} />} label="Delete group" tone={color.danger} chevron={false}
             onPress={() => { close(); confirm("Delete this group?", "It's removed for everyone, with its challenges. Everyone's notes stay in their own accounts.", "Delete", () => deleteGroup(g.group.id), () => router.back()); }} />
         )}
+        {!isOwner ? (
+          <SheetRow icon={<Flag size={19} color={color.icon} />} label="Report group" chevron={false} onPress={() => reportAfter({ kind: "group", id: g.group.id, name: g.group.name })} />
+        ) : null}
       </Sheet>
 
-      <MembersSheet visible={open === "members"} onClose={close} g={g} canManage={canManage} isOwner={isOwner} confirm={confirm} onChanged={refresh} />
+      <MembersSheet visible={open === "members"} onClose={close} g={g} canManage={canManage} isOwner={isOwner} confirm={confirm} onChanged={refresh}
+        onReport={(m) => reportAfter({ kind: "person", id: m.user_id, group: g.group.id, name: m.full_name })} />
+      <ReportSheet target={report} onClose={() => setReport(null)} />
       <InviteSheet visible={open === "invite"} onClose={close} g={g} canManage={canManage} onChanged={refresh} />
       <RenameSheet visible={open === "rename"} onClose={close} g={g} onSaved={() => { close(); refresh(); }} />
       <NewChallengeSheet visible={open === "challenge"} onClose={close} groupId={g.group.id} onCreated={() => { close(); refresh(); }} />
@@ -219,8 +228,8 @@ function PersonBar({ value, you }: { value: number; you: boolean }) {
   );
 }
 
-function MembersSheet({ visible, onClose, g, canManage, isOwner, confirm, onChanged }: {
-  visible: boolean; onClose: () => void; g: GroupDetail; canManage: boolean; isOwner: boolean; onChanged: () => void;
+function MembersSheet({ visible, onClose, g, canManage, isOwner, confirm, onChanged, onReport }: {
+  visible: boolean; onClose: () => void; g: GroupDetail; canManage: boolean; isOwner: boolean; onChanged: () => void; onReport: (m: GroupMember) => void;
   confirm: (title: string, body: string, action: string, run: () => Promise<unknown>) => void;
 }) {
   const role = (m: GroupMember) => (m.role === "owner" ? "Owner" : m.role === "admin" ? "Admin" : null);
@@ -236,14 +245,15 @@ function MembersSheet({ visible, onClose, g, canManage, isOwner, confirm, onChan
     if (canManage && m.role !== "owner" && (isOwner || m.role === "member")) {
       buttons.push({ text: `Remove ${name}`, style: "destructive", onPress: () => confirm(`Remove ${name}?`, "Notes they shared here are unshared.", "Remove", () => removeMember(g.group.id, m.user_id)) });
     }
-    if (!buttons.length) return;
+    buttons.push({ text: `Report ${name}`, onPress: () => onReport(m) });
+    buttons.push({ text: `Block ${name}`, style: "destructive", onPress: () => confirmBlock(m.user_id, m.full_name, onChanged) });
     Alert.alert(m.full_name, undefined, [...buttons, { text: "Cancel", style: "cancel" }]);
   };
   return (
     <Sheet visible={visible} onClose={onClose} gap={14}>
       <SheetHead title={`${g.members.length} ${g.members.length === 1 ? "member" : "members"}`} onClose={onClose} />
       {g.members.map((m) => (
-        <Pressable key={m.user_id} disabled={!canManage || m.user_id === g.me} onPress={() => options(m)} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <Pressable key={m.user_id} disabled={m.user_id === g.me} onPress={() => options(m)} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <Avatar id={m.user_id} name={m.full_name} size={36} />
           <T size={15} weight="medium" style={{ flex: 1 }} lines={1}>{m.user_id === g.me ? `${m.full_name} (you)` : m.full_name}</T>
           {role(m) ? <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><Shield size={13} color={color.grey} /><T size={12} tone={color.grey}>{role(m)}</T></View> : null}

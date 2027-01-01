@@ -1,19 +1,21 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft, Lock } from "lucide-react-native";
+import { ChevronLeft, Lock, MoreHorizontal } from "lucide-react-native";
+import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import type { TiptapDoc } from "@shared/types";
 import { RichText } from "~/components/rich-text";
+import { confirmBlock, ReportSheet } from "~/components/safety";
 import { Screen } from "~/components/screen";
 import { Loading, T } from "~/components/ui";
 import { cached } from "~/lib/cache";
-import { unshareNote } from "~/lib/community";
+import { type ReportTarget, unshareNote } from "~/lib/community";
 import { supabase } from "~/lib/supabase";
 import { useLoad } from "~/lib/use-load";
 import { color } from "~/theme";
 
 interface Shared {
   note_id: string; title: string; note_type: "sermon" | "study"; note_date: string; minister_name: string | null; location: string | null;
-  study_topic: string | null; content: TiptapDoc; author_name: string; shared_at: string; is_mine: boolean;
+  study_topic: string | null; content: TiptapDoc; author_id: string; author_name: string; shared_at: string; is_mine: boolean;
 }
 
 async function load(groupId: string, noteId: string) {
@@ -34,17 +36,32 @@ export default function SharedNote() {
   const { id, noteId } = useLocalSearchParams<{ id: string; noteId: string }>();
   const router = useRouter();
   const { data, error } = useLoad(() => load(id, noteId), [id, noteId]);
+  const [report, setReport] = useState<ReportTarget | null>(null);
   const n = data?.n;
   const meta = n ? [n.note_type === "sermon" ? "Sermon" : "Study", fmt(n.note_date), n.minister_name, n.location, n.study_topic].filter(Boolean).join(" · ") : "";
   const unshare = () => Alert.alert("Unshare this note?", `It disappears from ${data?.group}. It stays in your notes.`, [{ text: "Cancel", style: "cancel" }, {
     text: "Unshare", style: "destructive", onPress: async () => { try { await unshareNote(id, noteId); router.back(); } catch (e) { Alert.alert("Couldn't unshare", e instanceof Error ? e.message : ""); } },
   }]);
+  const more = () => {
+    if (!n) return;
+    Alert.alert(n.title || "Shared note", undefined, [
+      { text: "Report note", onPress: () => setReport({ kind: "note", id: n.note_id, group: id, name: n.title || "this note" }) },
+      { text: `Block ${n.author_name}`, style: "destructive", onPress: () => confirmBlock(n.author_id, n.author_name, () => router.back()) },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
   return (
     <Screen tabBar={false}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 16 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color.surface, alignItems: "center", justifyContent: "center" }}>
           <ChevronLeft size={20} color={color.ink} />
         </Pressable>
+        <View style={{ flex: 1 }} />
+        {n && !n.is_mine ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="More options" onPress={more} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color.surface, alignItems: "center", justifyContent: "center" }}>
+            <MoreHorizontal size={20} color={color.ink} />
+          </Pressable>
+        ) : null}
       </View>
       {!data && !error ? <Loading /> : null}
       {error ? <T tone={color.danger}>{error}</T> : null}
@@ -63,6 +80,7 @@ export default function SharedNote() {
           <RichText doc={n.content} />
         </View>
       ) : null}
+      <ReportSheet target={report} onClose={() => setReport(null)} />
     </Screen>
   );
 }

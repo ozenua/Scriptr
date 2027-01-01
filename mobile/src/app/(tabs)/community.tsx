@@ -3,14 +3,15 @@ import { Bell, BookUser, ChevronRight, Heart, Link2, Lock, Plus, Ticket, UserPlu
 import { useState } from "react";
 import { Alert, Pressable, Share, View } from "react-native";
 import { Avatar, AvatarStack, Bar, ChoiceChip, DashedButton, ErrorLine, Field, SheetButton, SheetHead, WeekDots, weekCaption } from "~/components/community";
+import { confirmBlock, ReportSheet } from "~/components/safety";
 import { Screen } from "~/components/screen";
 import { Segmented } from "~/components/segmented";
 import { Sheet } from "~/components/sheet";
 import { Card, Loading, T } from "~/components/ui";
 import {
   addFriendByCode, challengeStatus, createGroup, findByEmail, firstName, groupShare, inviteLink, joinGroup, loadCommunity, myNotifications,
-  requestFriend, respondFriend, scoreChallenge, sendEncouragement,
-  type Community, type Friend, type Match,
+  removeFriend, requestFriend, respondFriend, scoreChallenge, sendEncouragement,
+  type Community, type Friend, type Match, type ReportTarget,
 } from "~/lib/community";
 import { useLoad } from "~/lib/use-load";
 import { color } from "~/theme";
@@ -28,6 +29,20 @@ export default function CommunityTab() {
   const bell = (c?.incoming.length ?? 0) + unseen;
   const close = () => setOpen(null);
   const done = () => { close(); refresh(); };
+  const [report, setReport] = useState<ReportTarget | null>(null);
+  const friendOptions = (f: Friend) => {
+    const name = firstName(f.full_name);
+    Alert.alert(f.full_name, undefined, [
+      { text: `Encourage ${name}`, onPress: () => setOpen({ encourage: f }) },
+      { text: `Report ${name}`, onPress: () => setReport({ kind: "person", id: f.id, name: f.full_name }) },
+      { text: `Block ${name}`, style: "destructive", onPress: () => confirmBlock(f.id, f.full_name, refresh) },
+      { text: "Remove friend", style: "destructive", onPress: () => Alert.alert(`Remove ${name}?`, "You stop seeing each other's weeks.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Remove", style: "destructive", onPress: async () => { try { await removeFriend(f.id); refresh(); } catch (e) { Alert.alert("Couldn't do that", e instanceof Error ? e.message : ""); } } },
+      ]) },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
 
   const empty = c && !c.groups.length && !c.friends.length && !c.incoming.length && !c.outgoing.length;
 
@@ -80,7 +95,7 @@ export default function CommunityTab() {
                   {c.friends.map((f, i) => (
                     <View key={f.id}>
                       {i ? <View style={{ height: 1, backgroundColor: color.sunken }} /> : null}
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingVertical: 16 }}>
+                      <Pressable accessibilityRole="button" accessibilityHint="Encourage, report or block" onPress={() => friendOptions(f)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingVertical: 16, opacity: pressed ? 0.7 : 1 })}>
                         <Avatar id={f.id} name={f.full_name} />
                         <View style={{ flex: 1, gap: 6 }}>
                           <T size={16} weight="medium" lines={1}>{f.full_name}</T>
@@ -92,7 +107,7 @@ export default function CommunityTab() {
                         <Pressable accessibilityRole="button" accessibilityLabel={`Encourage ${firstName(f.full_name)}`} onPress={() => setOpen({ encourage: f })} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: color.field, alignItems: "center", justifyContent: "center" }}>
                           <Heart size={17} color={color.coral} />
                         </Pressable>
-                      </View>
+                      </Pressable>
                     </View>
                   ))}
                 </Card>
@@ -110,6 +125,7 @@ export default function CommunityTab() {
       <AddFriendsSheet visible={open === "friends"} onClose={close} onDone={done} code={c?.profile?.friend_code ?? null} />
       <JoinSheet visible={open === "join"} onClose={close} onJoined={(id) => { done(); if (id) router.push(`/group/${id}`); }} />
       <RequestsSheet visible={open === "requests"} onClose={close} onChanged={refresh} incoming={c?.incoming ?? []} unread={unseen} onNotifications={() => { close(); router.push("/notifications"); }} />
+      <ReportSheet target={report} onClose={() => setReport(null)} />
       <EncourageSheet friend={typeof open === "object" && open ? open.encourage : null} progress={c} onClose={close} />
     </Screen>
   );

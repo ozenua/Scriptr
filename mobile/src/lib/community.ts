@@ -230,3 +230,30 @@ export function sentAgo(iso: string, now = new Date()) {
   if (hours < 48) return "yesterday";
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
+
+/* ---------- report and block (migration 20270102000001) ---------- */
+
+export const REPORT_REASONS = [
+  { key: "spam", label: "Spam" },
+  { key: "harassment", label: "Bullying or harassment" },
+  { key: "hate", label: "Hate speech" },
+  { key: "sexual", label: "Sexual content" },
+  { key: "violence", label: "Violence or threats" },
+  { key: "false", label: "False or misleading" },
+  { key: "other", label: "Something else" },
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number]["key"];
+export interface ReportTarget { kind: "note" | "person" | "group"; id: string; group?: string | null; name: string }
+
+export const reportContent = (t: ReportTarget, reason: ReportReason, details: string) =>
+  rpc<string>("report_content", { kind: t.kind, target: t.id, grp: t.group ?? null, reason, details: details.trim() || null });
+
+/** Hides their shared notes and encouragements from you (and yours from them) and ends any friendship. */
+export const blockUser = (id: string) => rpc("block_user", { target: id });
+export const unblockUser = (id: string) => rpc("unblock_user", { target: id });
+export interface Blocked { id: string; full_name: string; blocked_at: string }
+export async function myBlocks(): Promise<Blocked[]> {
+  const { data, error } = await supabase.rpc("my_blocks");
+  if (error) return [];
+  return (data ?? []) as Blocked[];
+}
