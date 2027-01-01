@@ -1,10 +1,11 @@
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import {
   Bell, BookOpen, Check, ChevronRight, Download, Eye, Info, KeyRound, Lock, LogOut, Share2, Trash2, Type, UserX,
 } from "lucide-react-native";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Alert, Pressable, ScrollView, Share, Switch, View } from "react-native";
 import { ChoiceChip, ErrorLine, Field, SheetButton, SheetHead } from "~/components/community";
+import { Avatar } from "~/components/avatar";
 import { Screen } from "~/components/screen";
 import { Sheet } from "~/components/sheet";
 import { Card, T } from "~/components/ui";
@@ -16,6 +17,7 @@ import { usePending } from "~/lib/offline-notes";
 import {
   changePassword, DEFAULT_TRANSLATION, deleteAccount, exportData, getReminder, loadSettings, setReminder, timeLabel, updateName, updatePreferences,
   type Preferences, type Reminder, type SettingsData,
+  loadProfileExtras, takeSettingsSheet,
 } from "~/lib/settings";
 import { useLoad } from "~/lib/use-load";
 import { color } from "~/theme";
@@ -54,7 +56,16 @@ export default function Settings() {
   const { session } = useAuth();
   const pending = usePending();
   const { data, refresh } = useLoad(loadSettings);
+  const { data: extras } = useLoad(loadProfileExtras);
   const [open, setOpen] = useState<Open>(null);
+  // Other screens can ask for a sheet here, e.g. Edit profile's "Notification settings".
+  useFocusEffect(useCallback(() => {
+    const want = takeSettingsSheet();
+    if (!want) return;
+    // Wait for the screens above to finish closing; iOS won't show a sheet mid-transition.
+    const t = setTimeout(() => setOpen(want), 450);
+    return () => clearTimeout(t);
+  }, []));
   const [reminder, setReminderState] = useState<Reminder | null>(null);
   const [simOffline, setSimOffline] = useState(simulatingOffline());
   useEffect(() => { getReminder().then(setReminderState); }, []);
@@ -82,11 +93,9 @@ export default function Settings() {
     <Screen onRefresh={refresh}>
       <T size={28} weight="bold" style={{ marginTop: 12, marginBottom: 18 }}>Settings</T>
       <View style={{ gap: 14 }}>
-        <Pressable onPress={() => router.push("/profile/edit")} accessibilityRole="button" accessibilityLabel="Edit profile" style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+        <Pressable onPress={() => router.push("/profile")} accessibilityRole="button" accessibilityLabel="Your profile" style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
           <Card style={{ padding: 18, flexDirection: "row", alignItems: "center", gap: 14 }}>
-            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: color.inverse, alignItems: "center", justifyContent: "center" }}>
-              <T size={20} weight="semibold" tone={color.onInverse}>{initials(name)}</T>
-            </View>
+            <Avatar url={extras?.avatarUrl} letters={initials(name)} size={52} bg={color.inverse} ink={color.onInverse} />
             <View style={{ flex: 1, gap: 3 }}>
               <T size={17} weight="semibold" lines={1}>{name}</T>
               <T size={13} tone="#808080">View and edit your profile</T>

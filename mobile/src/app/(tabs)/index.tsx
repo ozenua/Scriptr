@@ -18,6 +18,8 @@ import { startNote } from "~/lib/new-note";
 import { passage, preferredBible } from "~/lib/sermon";
 import { dayLabel, groupByDay, localISO, longDate, noteCards, passageLabel, seriesList } from "~/lib/notes";
 import { useLoad } from "~/lib/use-load";
+import { loadProfileExtras } from "~/lib/settings";
+import { Avatar } from "~/components/avatar";
 import { color } from "~/theme";
 
 function greeting() {
@@ -82,15 +84,16 @@ export default function Home() {
   const { session } = useAuth();
   const name = displayName(session);
   const { data, error, refreshing, refresh } = useLoad(async () => {
-    const [recent, series, scriptures, progress, back, nudges] = await Promise.all([
+    const [recent, series, scriptures, progress, back, nudges, extras] = await Promise.all([
       noteCards({ order: "newest", limit: 60 }),
       seriesList(3),
       recentScriptures(10).catch(() => []),
       loadProgress().catch(() => null),
       returnTo().catch(() => null),
       myNotifications().catch(() => []),
+      loadProfileExtras().catch(() => null),
     ]);
-    return { recent, series, scriptures, progress, badges: progress ? earnedBadges(progress.progress.badges) : [], back, unread: nudges.filter((n) => n.unread).length };
+    return { recent, series, scriptures, progress, badges: progress ? earnedBadges(progress.progress.badges) : [], back, unread: nudges.filter((n) => n.unread).length, avatarUrl: extras?.avatarUrl ?? null };
   });
 
   // This week (Monday to Sunday): which days have a note.
@@ -110,9 +113,9 @@ export default function Home() {
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: color.accentSoft, alignItems: "center", justifyContent: "center" }}>
-          <T size={16} weight="semibold" tone={color.accent}>{initials(name)}</T>
-        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Your profile" onPress={() => router.push("/profile")} style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, backgroundColor: color.accentSoft, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}>
+          <Avatar url={data?.avatarUrl} letters={initials(name)} size={48} bg={color.accentSoft} ink={color.accent} />
+        </Pressable>
         <View style={{ flex: 1 }}>
           <T size={18} weight="semibold" lines={1}>{greeting()}, {name.split(" ")[0]}</T>
           <T size={13} tone={color.secondary}>{longDate(today)}</T>

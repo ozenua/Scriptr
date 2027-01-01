@@ -145,12 +145,6 @@ export async function setReminder(r: Reminder): Promise<boolean> {
 
 export const timeLabel = (h: number, m: number) => `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 
-/** Edit profile: name (profile + sign-in metadata) and phone (+E.164, or empty to remove). */
-export async function saveProfile(patch: { name: string; phone: string }) {
-  await updateName(patch.name);
-  await updateContactSettings({ phone: patch.phone });
-}
-
 /**
  * Start an email change. Supabase emails a confirmation link (to both addresses when secure
  * email change is on); the email only changes once it's confirmed.
@@ -164,3 +158,108 @@ export async function changeEmail(next: string) {
   const { error } = await supabase.auth.updateUser({ email }, web ? { emailRedirectTo: `${web}/settings` } : undefined);
   if (error) throw new Error(/rate limit/i.test(error.message) ? "Too many tries. Wait a few minutes and try again." : error.message);
 }
+
+export type ProfileExtras = { bio: string; location: string; available: boolean; avatarUrl: string | null; photos: boolean };
+
+/**
+ * Bio, location and photo. Their columns come with migrations 20270101000002 and
+ * 20270101000003; until those run they read as empty and the screens hide them.
+ */
+export async function loadProfileExtras(): Promise<ProfileExtras> {
+  const u = await user();
+  return cached("profile-extras", async () => {
+    const full = await supabase.from("profiles").select("bio, location, avatar_url").eq("id", u.id).maybeSingle();
+    if (!full.error) return { bio: full.data?.bio ?? "", location: full.data?.location ?? "", available: true, avatarUrl: full.data?.avatar_url ?? null, photos: true };
+    const { data, error } = await supabase.from("profiles").select("bio, location").eq("id", u.id).maybeSingle();
+    if (error) return { bio: "", location: "", available: false, avatarUrl: null, photos: false };
+    return { bio: data?.bio ?? "", location: data?.location ?? "", available: true, avatarUrl: null, photos: false };
+  });
+}
+
+const AVATARS = "avatars";
+
+/** Upload a new profile photo (already cropped square by the picker), then drop the old file. */
+export async function uploadAvatar(uri: string, mime = "image/jpeg") {
+  const u = await user();
+  const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+  const path = `${u.id}/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}.${ext}`;
+  const bytes = await new File(uri).arrayBuffer();
+  if (bytes.byteLength > 2 * 1024 * 1024) throw new Error("That photo is too large. Try another one.");
+  const up = await supabase.storage.from(AVATARS).upload(path, bytes, { contentType: mime, upsert: false });
+  if (up.error) throw new Error(/bucket not found/i.test(up.error.message) ? "Profile photos aren't switched on yet." : up.error.message);
+  const url = supabase.storage.from(AVATARS).getPublicUrl(path).data.publicUrl;
+  const old = await supabase.from("profiles").select("avatar_url").eq("id", u.id).maybeSingle();
+  const { error } = await supabase.from("profiles").update({ avatar_url: url }).eq("id", u.id);
+  if (error) { await supabase.storage.from(AVATARS).remove([path]); throw new Error(error.message); }
+  await removeAvatarFile(old.data?.avatar_url ?? null);
+  return url;
+}
+
+/** Remove the profile photo; the profile goes back to showing an initial. */
+export async function removeAvatar() {
+  const u = await user();
+  const old = await supabase.from("profiles").select("avatar_url").eq("id", u.id).maybeSingle();
+  const { error } = await supabase.from("profiles").update({ avatar_url: null }).eq("id", u.id);
+  if (error) throw new Error(error.message);
+  await removeAvatarFile(old.data?.avatar_url ?? null);
+}
+
+async function removeAvatarFile(url: string | null) {
+  const path = url?.split(`/${AVATARS}/`)[1];
+  if (path) await supabase.storage.from(AVATARS).remove([decodeURIComponent(path)]);
+}
+
+/** Figma "YOU / edit profile": first and last name (stored together as full_name), location and bio. */
+export async function saveProfileDetails(p: { first: string; last: string; phone: string; location: string; bio: string; extras: boolean }) {
+  const name = `${p.first.trim()} ${p.last.trim()}`.trim();
+  if (!p.first.trim()) throw new Error("Add your first name.");
+  await updateName(name);
+  await updateContactSettings({ phone: p.phone });
+  if (!p.extras) return;
+  const u = await user();
+  const { error } = await supabase.from("profiles").update({
+    bio: p.bio.trim().slice(0, 160) || null,
+    location: p.location.trim().slice(0, 80) || null,
+  }).eq("id", u.id);
+  if (error) throw new Error(error.message);
+}
+
+/** Split a full name for the two name fields: first word, then the rest. */
+export function splitName(full: string) {
+  const parts = full.trim().split(/\s+/).filter(Boolean);
+  return { first: parts[0] ?? "", last: parts.slice(1).join(" ") };
+}
+
+/** Profile stats that progress doesn't keep: days written this year and the first of them. */
+export async function yearDays() {
+  const from = `${new Date().getFullYear()}-01-01`;
+  return cached(`year-days:${from}`, async () => {
+    const { data, count, error } = await supabase.from("progress_days").select("day", { count: "exact" }).gte("day", from).order("day").limit(1);
+    if (error) return { count: 0, since: null as string | null };
+    return { count: count ?? 0, since: (data?.[0]?.day as string | undefined) ?? null };
+  });
+}
+
+/** Notes you've shared to your groups, newest first. */
+export async function mySharedNotes() {
+  const u = await user();
+  return cached("my-shared-notes", async () => {
+    const { data, error } = await supabase
+      .from("group_notes")
+      .select("note_id, group_id, shared_at, notes:note_id(title, note_type), groups:group_id(name)")
+      .eq("shared_by", u.id)
+      .order("shared_at", { ascending: false })
+      .limit(30);
+    if (error) return [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return (data ?? []).map((r: any) => ({
+      noteId: r.note_id as string, groupId: r.group_id as string, at: r.shared_at as string,
+      title: (r.notes?.title as string) || "Untitled", group: (r.groups?.name as string) ?? "",
+    }));
+  });
+}
+
+/** A Settings sheet another screen asked to open (Settings takes it when it comes into view). */
+let pendingSheet: "reminders" | null = null;
+export function openSettingsSheet(sheet: "reminders") { pendingSheet = sheet; }
+export function takeSettingsSheet() { const s = pendingSheet; pendingSheet = null; return s; }
