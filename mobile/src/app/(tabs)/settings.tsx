@@ -7,7 +7,8 @@ import { Alert, Pressable, ScrollView, Share, Switch, View } from "react-native"
 import { ChoiceChip, ErrorLine, Field, SheetButton, SheetHead } from "~/components/community";
 import { Avatar } from "~/components/avatar";
 import { Screen } from "~/components/screen";
-import { Sheet } from "~/components/sheet";
+import { openLegal } from "~/components/legal";
+import { Sheet, SheetRow } from "~/components/sheet";
 import { Card, T } from "~/components/ui";
 import { displayName, initials, signOut, useAuth } from "~/lib/auth";
 import { BUNDLED_BIBLES } from "~/lib/bible-bundle";
@@ -160,6 +161,8 @@ export default function Settings() {
         <T size={14} tone={color.secondary} style={{ lineHeight: 21 }}>
           A journal for sermons and Bible study. Your notes are private unless you share one with a group. {BUNDLED_BIBLES.length} freely licensed translations are on this phone, so Scripture works offline.
         </T>
+        <SheetRow label="Terms of Use" height={50} onPress={() => openLegal("terms")} />
+        <SheetRow label="Privacy Policy" height={50} onPress={() => openLegal("privacy")} />
         <T size={12} tone={color.grey}>Version 1.0</T>
       </Sheet>
     </Screen>

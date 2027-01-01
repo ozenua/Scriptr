@@ -6,6 +6,7 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { PasswordInput } from "@/components/password-input";
+import { LEGAL_VERSION } from "@/lib/legal";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -20,6 +21,7 @@ export default function SignupPage() {
     const password = String(f.get("password"));
     if (!fullName) return setError("Please enter your name.");
     if (password.length < 8) return setError("Use at least 8 characters for your password.");
+    if (!f.get("agree")) return setError("Please agree to the Terms of Use and Privacy Policy.");
     setBusy(true);
     setError(null);
     // Keep where they were headed (e.g. a friend's invite link) through sign-up and email confirmation.
@@ -29,7 +31,7 @@ export default function SignupPage() {
       email,
       password,
       options: {
-        data: { full_name: fullName, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+        data: { full_name: fullName, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, terms_version: LEGAL_VERSION, terms_accepted_at: new Date().toISOString() },
         emailRedirectTo: `${location.origin}/auth/confirm?next=${encodeURIComponent(next)}`,
       },
     });
@@ -59,6 +61,13 @@ export default function SignupPage() {
       <Field label="Password" htmlFor="password" hint="At least 8 characters.">
         <PasswordInput id="password" name="password" autoComplete="new-password" minLength={8} placeholder="Create a password" required />
       </Field>
+      <label className="flex items-start gap-3 text-[15px]! font-normal! leading-6">
+        <input type="checkbox" name="agree" required className="mt-1 size-5 shrink-0 accent-[var(--color-inverse)]" />
+        <span>
+          I agree to the <Link href="/terms" target="_blank" className="font-medium text-ink underline">Terms of Use</Link>, including no
+          tolerance for abusive content, and the <Link href="/privacy" target="_blank" className="font-medium text-ink underline">Privacy Policy</Link>.
+        </span>
+      </label>
       <div className="mt-auto space-y-4 pt-6">
         <Button type="submit" variant="primary" className="w-full" disabled={busy}>
           {busy ? "Creating account…" : "Create account"}

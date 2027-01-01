@@ -2,7 +2,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_KEY, SUPABASE_URL } from "./env";
 
-const PUBLIC = ["/login", "/signup", "/forgot-password", "/auth", "/check-email"];
+const PUBLIC = ["/login", "/signup", "/forgot-password", "/auth", "/check-email", "/terms", "/privacy"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });

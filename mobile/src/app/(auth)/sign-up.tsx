@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { AuthScreen, Field, FooterLink, FormError } from "~/components/auth-form";
+import { acceptance, AgreeRow } from "~/components/legal";
 import { PrimaryButton } from "~/components/ui";
 import { supabase } from "~/lib/supabase";
 
@@ -11,17 +12,19 @@ export default function SignUp() {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
 
   async function submit() {
     if (!name.trim()) return setError("Please enter your name.");
     if (password.length < 8) return setError("Use at least 8 characters for your password.");
+    if (!agreed) return setError("Please agree to the Terms of Use and Privacy Policy.");
     setBusy(true);
     setError(null);
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
-        data: { full_name: name.trim(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+        data: { full_name: name.trim(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...acceptance() },
         // The confirmation link opens the web app, which confirms the account.
         emailRedirectTo: `${process.env.EXPO_PUBLIC_API_URL ?? ""}/auth/confirm?next=/home`,
       },
@@ -58,6 +61,7 @@ export default function SignUp() {
       <Field label="Full name" placeholder="What should we call you?" autoCapitalize="words" autoComplete="name" textContentType="name" value={name} onChangeText={setName} />
       <Field label="Email" placeholder="you@example.com" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" value={email} onChangeText={setEmail} />
       <Field label="Password" placeholder="Create a password" password hint="At least 8 characters." autoComplete="new-password" textContentType="newPassword" value={password} onChangeText={setPassword} />
+      <AgreeRow agreed={agreed} onToggle={() => setAgreed((a) => !a)} />
     </AuthScreen>
   );
 }
