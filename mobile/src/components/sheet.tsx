@@ -24,8 +24,9 @@ export function Sheet({ visible, onClose, title, action, left, children, gap = 1
 
   useEffect(() => {
     if (visible) setMounted(true);
-    Animated.timing(y, { toValue: visible ? 0 : 1, duration: visible ? 260 : 200, useNativeDriver: true }).start(() => {
-      if (!visible) setMounted(false);
+    // Only unmount if the close ran to the end: reopened mid-close, the stopped animation still calls back.
+    Animated.timing(y, { toValue: visible ? 0 : 1, duration: visible ? 260 : 200, useNativeDriver: true }).start(({ finished }) => {
+      if (!visible && finished) setMounted(false);
     });
   }, [visible, y]);
 
