@@ -3,7 +3,7 @@
 Review this after every commit that lands on `main`. Tick what's done, add the commit,
 and update the score at the top. Anything marked **Blocker** gets the app rejected.
 
-**Score: 16 / 42 done · 1 blocker open** · last reviewed 2027-01-01 (password reset, uncommitted)
+**Score: 16 / 42 done · 1 blocker open** · last reviewed 2027-01-01 (demo account filled)
 
 Legend: `[x]` done · `[ ]` to do · `[~]` partly done (see note)
 
@@ -15,7 +15,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partly done (see note)
 - [x] Sign in with Apple **not required**: the app offers no Google/Facebook/other social sign-in. Re-check if one is ever added.
 - [x] Password reset in the app: Log in › Forgot password? sends the email; the link opens `/auth/app`, which hands a one-time code back to the app (`scriptr://reset`), where you choose a new password. The code only works on the phone that asked. **Check once live:** Supabase › Authentication › URL Configuration allows `https://scriptr.ozenuaoluwatobi.workers.dev/auth/app**`.
 - [ ] Email confirmation link opens the app (`scriptr://` or universal link), not just the website
-- [ ] **Blocker** · Demo account for App Review (email + password, with sample notes, a series, a group and a friend) entered in App Store Connect › App Review Information. Must not need email confirmation.
+- [~] **Blocker** · Demo account for App Review. Accounts `ozenuaoluwatobi+review@gmail.com` (reviewer) and `ozenuaoluwatobi+friend@gmail.com` (friend) are signed up and filled by `supabase/seed/app-review-demo.sql` (run 2027-01-01): 6 notes, a 3-part series, scriptures, topics, three weeks of progress, a friend, and a group with a shared note and a challenge. **Still to do (you):** sign in once as the reviewer to check, then enter that login in App Store Connect › App Review Information. Leave the terms and AI prompts unanswered on that account so Apple sees both.
 
 ## 2. User content and community (Guideline 1.2)
 Scriptr has groups, shared notes, friends and encouragements, so Apple treats it as user-generated content.
@@ -62,7 +62,8 @@ Scriptr has groups, shared notes, friends and encouragements, so Apple treats it
 - [ ] Subtitle, description, keywords, category (Reference or Lifestyle / Books), age rating questionnaire
 - [ ] Support URL (a page or email that works) and marketing URL (optional)
 - [ ] Copyright line and contact details for review
-- [ ] Review notes: how to reach each feature, that AI features need network, and the demo account
+- [ ] Review notes (paste into App Review Information › Notes):
+  > Sign in with the demo account above. It has sample sermon and study notes, a series ("Walking by Faith") and a friend, Sam Friend. Community › Tuesday Bible Study shows a note Sam shared: open it, then ⋯ to Report or Block. Friends can also be reported or blocked from their row in Community, and Settings › Blocked people undoes a block. Summaries, transcripts and reading handwriting from a photo use outside AI services and ask before first use; they need a network connection. Record a sermon from + › Record a sermon. Terms and Privacy: Settings › About.
 
 ---
 
@@ -73,4 +74,5 @@ Scriptr has groups, shared notes, friends and encouragements, so Apple treats it
 | 2027-01-01 | report and block | 12 / 42, 5 blockers |
 | 2027-01-01 | terms and privacy | 14 / 42, 3 blockers |
 | 2027-01-01 | AI consent | 15 / 42, 2 blockers |
-| 2027-01-01 | password reset (uncommitted) | 16 / 42, 1 blocker |
+| 2027-01-01 | password reset | 16 / 42, 1 blocker |
+| 2027-01-01 | demo account filled | 16 / 42, 1 blocker (enter the login in App Store Connect) |
