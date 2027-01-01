@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
 import {
-  Bell, BookOpen, Check, ChevronRight, Download, Eye, Info, KeyRound, Lock, LogOut, Share2, Trash2, Type, UserX,
+  Bell, BookOpen, Check, ChevronRight, Download, Eye, Info, KeyRound, Lock, LogOut, Share2, Sparkles, Trash2, Type, UserX,
 } from "lucide-react-native";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Alert, Pressable, ScrollView, Share, Switch, View } from "react-native";
@@ -15,6 +15,7 @@ import { BUNDLED_BIBLES } from "~/lib/bible-bundle";
 import { myBlocks, unblockUser, updateContactSettings, type Blocked } from "~/lib/community";
 import { simulateOffline, simulatingOffline } from "~/lib/net";
 import { usePending } from "~/lib/offline-notes";
+import { hasAiConsent, setAiConsent } from "~/lib/ai-consent";
 import {
   changePassword, DEFAULT_TRANSLATION, deleteAccount, exportData, getReminder, loadSettings, setReminder, timeLabel, updateName, updatePreferences,
   type Preferences, type Reminder, type SettingsData,
@@ -117,6 +118,7 @@ export default function Settings() {
           {[
             <Row key="p" icon={ic(Eye)} label="What others can see" onPress={() => setOpen("privacy")} />,
             <Row key="b" icon={ic(UserX)} label="Blocked people" onPress={() => setOpen("blocked")} />,
+            <AiRow key="ai" />,
             <Row key="s" icon={ic(Share2)} label="Shared notes" value={data ? String(data.sharedCount) : ""} onPress={() => router.push("/community")} />,
             <Row key="e" icon={ic(Download)} label="Export my notes" onPress={runExport} />,
             <Row key="x" icon={ic(Trash2)} label="Trash" onPress={() => router.push("/trash")} />,
@@ -284,5 +286,23 @@ function BlockedSheet({ visible, onClose }: { visible: boolean; onClose: () => v
         </View>
       ))}
     </Sheet>
+  );
+}
+
+/** Settings › AI features: on once they've allowed it; turning it off means each AI feature asks again. */
+function AiRow() {
+  const [on, setOn] = useState<boolean | null>(null);
+  useFocusEffect(useCallback(() => { hasAiConsent().then(setOn); }, []));
+  const toggle = (next: boolean) => {
+    if (next) { setOn(true); setAiConsent(true); return; }
+    Alert.alert("Turn off AI features?", "Summaries, transcripts and reading photos will ask again before sending anything. Nothing already made is removed.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Turn off", style: "destructive", onPress: () => { setOn(false); setAiConsent(false); } },
+    ]);
+  };
+  return (
+    <Row icon={<Sparkles size={21} color={color.icon} />} label="AI features" chevron={false}
+      onPress={() => Alert.alert("AI features", "Summaries and reading photos use Google's Gemini AI; transcripts and backup summaries use Cloudflare's AI. Only what you choose to summarise, transcribe or read is sent. Details are in the Privacy Policy (Settings › About).")}
+      right={<Switch value={!!on} onValueChange={toggle} disabled={on === null} />} />
   );
 }

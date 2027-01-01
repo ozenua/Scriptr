@@ -1,4 +1,5 @@
 import { EditorKeyboardAvoidingView, useBridgeState, useScrollToCaret, type CaretScrollView } from "@10play/tentap-editor";
+import { askAiConsent } from "~/lib/ai-consent";
 import {
   RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState,
 } from "expo-audio";
@@ -329,16 +330,19 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
     }
   };
 
-  const finish = async (uri: string, ms: number) => {
-    setCard({ ms, uri, status: "uploading" });
+  const finish = async (uri: string, ms: number, saved?: string) => {
+    if (!saved) setCard({ ms, uri, status: "uploading" });
+    let id = saved;
     try {
-      const id = await uploadRecording(note.id, uri, ms, started.current);
-      setCard({ ms, uri, status: "transcribing" });
+      id ??= await uploadRecording(note.id, uri, ms, started.current);
+      // Transcripts use an outside AI service: ask first. Said no: the recording stays, tap the card to transcribe later.
+      if (!(await askAiConsent("transcript"))) return setCard({ ms, uri, id, status: "saved" });
+      setCard({ ms, uri, id, status: "transcribing" });
       const t = await transcribe(id);
       if (t.content?.trim()) edit(cmd.append([{ type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Transcript" }] }, ...paragraphs(t.content)]));
       setCard({ ms, uri, status: "added" });
     } catch (e) {
-      setCard({ ms, uri, status: "error", error: e instanceof Error ? e.message : undefined });
+      setCard({ ms, uri, id, status: "error", error: e instanceof Error ? e.message : undefined });
     }
   };
 
@@ -485,7 +489,7 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
 
         {sermon && !focused && !tray ? (
           <View style={{ gap: 12, marginTop: 24 }}>
-            {card ? <RecordingCardView card={card} playing={playback.playing} onPlay={play} onRetry={() => finish(card.uri, card.ms)} /> : null}
+            {card ? <RecordingCardView card={card} playing={playback.playing} onPlay={play} onRetry={() => finish(card.uri, card.ms, card.id)} /> : null}
             {editable && online ? <SummaryCard text={() => docText(lastDoc.current)} onAdd={(b) => edit(cmd.append([{ type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Summary" }] }, { type: "bulletList", content: b.map((t) => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: t }] }] })) }]))} /> : null}
           </View>
         ) : null}

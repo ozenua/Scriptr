@@ -1,4 +1,5 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
+import { askAiConsent } from "~/lib/ai-consent";
 import * as Clipboard from "expo-clipboard";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
@@ -274,6 +275,7 @@ export function PhotoSheet({ visible, onClose, onText }: { visible: boolean; onC
   useEffect(() => { if (!visible) { setDraft(null); setReading(false); } }, [visible]);
 
   const pick = async (source: "camera" | "library") => {
+    if (!(await askAiConsent("photo"))) return;
     try {
       const perm = source === "camera" ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) throw new Error(source === "camera" ? "Allow camera access for Scriptr in Settings." : "Allow photo access for Scriptr in Settings.");
@@ -353,13 +355,13 @@ export function RecordingBar({ ms, levels, onStop }: { ms: number; levels: numbe
   );
 }
 
-export type RecordingCard = { ms: number; status: "uploading" | "transcribing" | "added" | "error"; error?: string; uri: string };
+export type RecordingCard = { ms: number; status: "uploading" | "transcribing" | "added" | "saved" | "error"; error?: string; uri: string; id?: string };
 
 /** Below the note once a recording stops: its length and where the transcript is up to. */
 export function RecordingCardView({ card, playing, onPlay, onRetry }: { card: RecordingCard; playing: boolean; onPlay: () => void; onRetry: () => void }) {
-  const sub = card.status === "uploading" ? "Saving the recording…" : card.status === "transcribing" ? "Writing the transcript…" : card.status === "added" ? "Transcript added to the note" : card.error ?? "Couldn't transcribe. Tap to try again.";
+  const sub = card.status === "uploading" ? "Saving the recording…" : card.status === "transcribing" ? "Writing the transcript…" : card.status === "added" ? "Transcript added to the note" : card.status === "saved" ? "Recording saved. Tap to add a transcript." : card.error ?? "Couldn't transcribe. Tap to try again.";
   return (
-    <Pressable onPress={card.status === "error" ? onRetry : undefined} style={{ height: 68, borderRadius: 20, backgroundColor: color.field, paddingLeft: 14, paddingRight: 16, flexDirection: "row", alignItems: "center", gap: 12 }}>
+    <Pressable onPress={card.status === "error" || card.status === "saved" ? onRetry : undefined} style={{ height: 68, borderRadius: 20, backgroundColor: color.field, paddingLeft: 14, paddingRight: 16, flexDirection: "row", alignItems: "center", gap: 12 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={playing ? "Pause" : "Play recording"} onPress={onPlay} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: color.coral, alignItems: "center", justifyContent: "center" }}>
         {playing ? <View style={{ flexDirection: "row", gap: 4 }}><View style={{ width: 4, height: 14, borderRadius: 1, backgroundColor: "#fff" }} /><View style={{ width: 4, height: 14, borderRadius: 1, backgroundColor: "#fff" }} /></View> : <Play size={16} color="#fff" fill="#fff" />}
       </Pressable>
@@ -381,6 +383,7 @@ export function SummaryCard({ text, onAdd }: { text: () => string; onAdd: (bulle
   const go = async () => {
     const body = text().trim();
     if (body.length < 40) return Alert.alert("Nothing to summarise yet", "Write a little more first.");
+    if (!(await askAiConsent("summary"))) return;
     setBusy(true);
     try {
       const r = await summarise(body);

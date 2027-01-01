@@ -1,4 +1,5 @@
 import * as Haptics from "expo-haptics";
+import { askAiConsent } from "~/lib/ai-consent";
 import { router, useLocalSearchParams } from "expo-router";
 import { EllipsisVertical, Equal, Plus, Star } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
@@ -60,6 +61,7 @@ export default function SeriesScreen() {
     if (insight?.status === "ready") return setReading(true);
     if (insight?.status === "running") return;
     if (order.length < 1) return Alert.alert("Nothing to summarise yet", "Add a sermon to this series first.");
+    if (!(await askAiConsent("summary"))) return;
     try {
       const r = await startInsight("series", id);
       setInsight(r.insight);
