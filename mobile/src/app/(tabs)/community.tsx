@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Bell, ChevronRight, Heart, Link2, Lock, Plus, Ticket, UserPlus } from "lucide-react-native";
+import { Bell, BookUser, ChevronRight, Heart, Link2, Lock, Plus, Ticket, UserPlus } from "lucide-react-native";
 import { useState } from "react";
 import { Alert, Pressable, Share, View } from "react-native";
 import { Avatar, AvatarStack, Bar, ChoiceChip, DashedButton, ErrorLine, Field, SheetButton, SheetHead, WeekDots, weekCaption } from "~/components/community";
@@ -207,6 +207,7 @@ function NewGroupSheet({ visible, onClose, onCreated }: { visible: boolean; onCl
 }
 
 function AddFriendsSheet({ visible, onClose, onDone, code }: { visible: boolean; onClose: () => void; onDone: () => void; code: string | null }) {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [matches, setMatches] = useState<Match[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -239,6 +240,14 @@ function AddFriendsSheet({ visible, onClose, onDone, code }: { visible: boolean;
   return (
     <Sheet visible={visible} onClose={() => { reset(); onClose(); }} gap={20}>
       <SheetHead title="Add friends" onClose={() => { reset(); onClose(); }} />
+      <Pressable accessibilityRole="button" onPress={() => { reset(); onClose(); router.push("/find-friends"); }} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: 18, backgroundColor: color.accentSoft, opacity: pressed ? 0.8 : 1 })}>
+        <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: color.surface, alignItems: "center", justifyContent: "center" }}><BookUser size={19} color={color.accent} /></View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T size={14} weight="semibold" tone={color.text}>Find friends in your contacts</T>
+          <T size={12} tone={color.secondary}>See who already uses Scriptr</T>
+        </View>
+        <ChevronRight size={17} color={color.accent} />
+      </Pressable>
       <Field label="Their email" value={email} onChangeText={(t) => { setEmail(t); setMatches(null); }} placeholder="name@email.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} returnKeyType="search" onSubmitEditing={search} />
       {matches?.map((m) => (
         <View key={m.id} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>

@@ -32,6 +32,7 @@ function Gate() {
       <Stack.Screen name="notifications" />
       <Stack.Screen name="profile/index" />
       <Stack.Screen name="profile/edit" />
+      <Stack.Screen name="find-friends" />
       <Stack.Screen name="badges/index" />
       <Stack.Screen name="badges/[id]" />
     </Stack>

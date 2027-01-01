@@ -33,7 +33,13 @@
         }
       ],
       "expo-audio",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Scriptr checks your contacts to show which friends already use it. Nothing from your address book is saved."
+        }
+      ]
     ],
     "scheme": "scriptr",
     "backgroundColor": "#f7f7f7",
