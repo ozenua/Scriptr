@@ -3,7 +3,7 @@
 Review this after every commit that lands on `main`. Tick what's done, add the commit,
 and update the score at the top. Anything marked **Blocker** gets the app rejected.
 
-**Score: 15 / 42 done · 2 blockers open** · last reviewed 2027-01-01 (AI consent, uncommitted)
+**Score: 16 / 42 done · 1 blocker open** · last reviewed 2027-01-01 (password reset, uncommitted)
 
 Legend: `[x]` done · `[ ]` to do · `[~]` partly done (see note)
 
@@ -13,7 +13,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partly done (see note)
 - [x] Email + password sign-in and sign-up work in the app
 - [x] **In-app account deletion** (Profile › Edit › Delete account): deletes recordings, then the account via `delete_own_account` (cascades all data)
 - [x] Sign in with Apple **not required**: the app offers no Google/Facebook/other social sign-in. Re-check if one is ever added.
-- [ ] **Blocker** · Password reset stays in the app or returns to it. Today "Forgot password?" opens the website; OK for review only if the site flow works on a phone and says to return to the app. Better: deep link `scriptr://reset`.
+- [x] Password reset in the app: Log in › Forgot password? sends the email; the link opens `/auth/app`, which hands a one-time code back to the app (`scriptr://reset`), where you choose a new password. The code only works on the phone that asked. **Check once live:** Supabase › Authentication › URL Configuration allows `https://scriptr.ozenuaoluwatobi.workers.dev/auth/app**`.
 - [ ] Email confirmation link opens the app (`scriptr://` or universal link), not just the website
 - [ ] **Blocker** · Demo account for App Review (email + password, with sample notes, a series, a group and a friend) entered in App Store Connect › App Review Information. Must not need email confirmation.
 
@@ -72,4 +72,5 @@ Scriptr has groups, shared notes, friends and encouragements, so Apple treats it
 | 2027-01-01 | `6751962` + uncommitted | First audit: 10 / 41, 7 blockers |
 | 2027-01-01 | report and block | 12 / 42, 5 blockers |
 | 2027-01-01 | terms and privacy | 14 / 42, 3 blockers |
-| 2027-01-01 | AI consent (uncommitted) | 15 / 42, 2 blockers |
+| 2027-01-01 | AI consent | 15 / 42, 2 blockers |
+| 2027-01-01 | password reset (uncommitted) | 16 / 42, 1 blocker |
