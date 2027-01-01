@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Linking, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { AuthScreen, Field, FooterLink, FormError } from "~/components/auth-form";
 import { PrimaryButton, T } from "~/components/ui";
 import { supabase, supabaseConfigured } from "~/lib/supabase";
@@ -35,7 +35,7 @@ export default function SignIn() {
       <Field label="Email" placeholder="you@example.com" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" value={email} onChangeText={setEmail} />
       <View style={{ gap: 12 }}>
         <Field label="Password" placeholder="Your password" password autoComplete="current-password" textContentType="password" value={password} onChangeText={setPassword} onSubmitEditing={submit} />
-        <Pressable style={{ alignSelf: "flex-end" }} hitSlop={8} onPress={() => Linking.openURL(`${process.env.EXPO_PUBLIC_API_URL ?? ""}/forgot-password`)}>
+        <Pressable style={{ alignSelf: "flex-end" }} hitSlop={8} onPress={() => router.push("/forgot")}>
           <T size={14} weight="medium">Forgot password?</T>
         </Pressable>
       </View>

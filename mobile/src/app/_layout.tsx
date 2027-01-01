@@ -18,6 +18,8 @@ function Gate() {
   useEffect(() => {
     if (loading) return;
     const inAuth = segments[0] === "(auth)";
+    // The reset screen signs in from the email link, then stays until the new password is saved.
+    if ((segments as string[])[1] === "reset") return;
     if (!session && !inAuth) router.replace("/sign-in");
     else if (session && inAuth) router.replace("/");
   }, [session, loading, segments, router]);
