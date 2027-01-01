@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Animated, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CloudOff } from "lucide-react-native";
 import { useOnline } from "~/lib/net";
@@ -12,6 +12,7 @@ export function Screen({ children, refreshing, onRefresh, tabBar = true, scrollE
   const insets = useSafeAreaInsets();
   const online = useOnline();
   const pending = usePending();
+  const banner = useBriefly(!online, `${online}:${pending}`);
   return (
     <View style={{ flex: 1, backgroundColor: color.page }}>
     <ScrollView
@@ -20,13 +21,13 @@ export function Screen({ children, refreshing, onRefresh, tabBar = true, scrollE
       contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: insets.bottom + (tabBar ? 110 : 32) }}
       refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}
     >
-      {!online ? (
-        <View accessibilityRole="alert" style={{ flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", backgroundColor: color.sunken, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, marginBottom: 12 }}>
+      {banner.shown ? (
+        <Animated.View accessibilityRole="alert" style={{ opacity: banner.opacity, flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", backgroundColor: color.sunken, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, marginBottom: 12 }}>
           <CloudOff size={14} color={color.secondary} />
           <T size={12.5} weight="medium" tone={color.secondary}>
             {pending ? `Offline · ${pending} ${pending === 1 ? "change" : "changes"} will sync` : "Offline · showing what's saved on this phone"}
           </T>
-        </View>
+        </Animated.View>
       ) : null}
       <View>{children}</View>
     </ScrollView>
@@ -35,4 +36,26 @@ export function Screen({ children, refreshing, onRefresh, tabBar = true, scrollE
       {overlay}
     </View>
   );
+}
+
+/**
+ * Shows something for a few seconds whenever `key` changes while `active`, then fades it out.
+ * Used for the offline notice, so it tells you once instead of sitting on every screen.
+ */
+function useBriefly(active: boolean, key: string, ms = 4000) {
+  const [shown, setShown] = useState(active);
+  const opacity = useRef(new Animated.Value(active ? 1 : 0)).current;
+  useEffect(() => {
+    if (!active) {
+      setShown(false);
+      return;
+    }
+    setShown(true);
+    opacity.setValue(1);
+    const t = setTimeout(() => {
+      Animated.timing(opacity, { toValue: 0, duration: 400, useNativeDriver: true }).start(({ finished }) => finished && setShown(false));
+    }, ms);
+    return () => clearTimeout(t);
+  }, [active, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { shown, opacity };
 }

@@ -16,7 +16,7 @@ import { loadProgress } from "~/lib/progress";
 import { returnTo } from "~/lib/library";
 import { startNote } from "~/lib/new-note";
 import { passage, preferredBible } from "~/lib/sermon";
-import { dayLabel, groupByDay, localISO, longDate, noteCards, passageLabel, seriesList } from "~/lib/notes";
+import { saveNotesForOffline, dayLabel, groupByDay, localISO, longDate, noteCards, passageLabel, seriesList } from "~/lib/notes";
 import { useLoad } from "~/lib/use-load";
 import { loadProfileExtras } from "~/lib/settings";
 import { Avatar } from "~/components/avatar";
@@ -93,6 +93,7 @@ export default function Home() {
       myNotifications().catch(() => []),
       loadProfileExtras().catch(() => null),
     ]);
+    saveNotesForOffline().catch(() => undefined); // background: every recent note opens offline later
     return { recent, series, scriptures, progress, badges: progress ? earnedBadges(progress.progress.badges) : [], back, unread: nudges.filter((n) => n.unread).length, avatarUrl: extras?.avatarUrl ?? null };
   });
 

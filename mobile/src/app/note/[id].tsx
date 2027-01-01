@@ -25,7 +25,9 @@ import { recentScriptures } from "~/lib/home";
 import { getNote, isSaved, longDate, passageLabel, seriesList, setSaved, type FullNote, type SavePatch, type SeriesCard } from "~/lib/notes";
 import { persistNote, trashNoteAnywhere } from "~/lib/offline-notes";
 import { transcribe, uploadRecording } from "~/lib/recording";
-import { createSeries, recentPreachers, setNoteSeries } from "~/lib/sermon";
+import { createSeries, preferredBible, recentPreachers, setNoteSeries, warmPassages } from "~/lib/sermon";
+import { OfflineError } from "~/lib/cache";
+import { useOnline } from "~/lib/net";
 import { color, font, track } from "~/theme";
 
 type SaveState = "idle" | "saving" | "saved" | "local" | "error";
@@ -46,21 +48,32 @@ export default function NoteScreen() {
   const { id, record } = useLocalSearchParams<{ id: string; record?: string }>();
   const insets = useSafeAreaInsets();
   const [note, setNote] = useState<FullNote | null>(null);
-  const [missing, setMissing] = useState(false);
+  const [missing, setMissing] = useState<null | "gone" | "offline">(null);
   const [loads, setLoads] = useState(0);
 
   const load = useCallback(async () => {
     const n = await getNote(id);
-    if (!n) return setMissing(true);
+    if (!n) return setMissing("gone");
     setNote(n);
     setLoads((c) => c + 1);
   }, [id]);
 
   useEffect(() => {
-    load().catch(() => setMissing(true));
+    load().catch((e) => setMissing(e instanceof OfflineError ? "offline" : "gone"));
   }, [load]);
 
-  if (missing) return <View style={{ flex: 1, paddingTop: insets.top + 60, padding: 20 }}><Empty title="Note not found" body="It may have been deleted." /></View>;
+  if (missing) {
+    return (
+      <View style={{ flex: 1, paddingTop: insets.top + 10, paddingHorizontal: 20 }}>
+        <BackButton onPress={() => router.back()} />
+        <View style={{ marginTop: 40 }}>
+          {missing === "offline"
+            ? <Empty title="Not on this phone yet" body="This note hasn't been saved for offline use yet. It will open when you're back online." />
+            : <Empty title="Note not found" body="It may have been deleted." />}
+        </View>
+      </View>
+    );
+  }
   if (!note) return <View style={{ flex: 1, paddingTop: insets.top }}><Loading /></View>;
   return <NoteEditor key={loads} initial={note} reload={load} autoRecord={record === "1" && loads === 1} />;
 }
@@ -75,6 +88,19 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
   const [state, setState] = useState<SaveState>("idle");
   // React Native 0.88 types ScrollView refs differently from what TenTap declares; the instance has scrollTo.
   const scrollRef = useRef<CaretScrollView>(null);
+
+  const online = useOnline();
+
+  // Get this note's verses ready in the background, so tapping a reference shows the text at once.
+  useEffect(() => {
+    let live = true;
+    // After the opening animation, so it never slows the note appearing.
+    const timer = setTimeout(async () => {
+      const text = [initial.primary_scripture ? passageLabel(initial.primary_scripture) : "", initial.content_text ?? ""].join("\n");
+      await warmPassages(text, await preferredBible(), () => live);
+    }, 400);
+    return () => { live = false; clearTimeout(timer); };
+  }, [initial.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const revision = useRef(initial.revision);
   const lastDoc = useRef<TiptapDoc>(initial.content ?? EMPTY_DOC);
@@ -234,9 +260,10 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
   useEffect(() => {
     if (!/^[0-9a-f-]{36}$/i.test(note.id)) return;
     let live = true;
+    if (!online) return;
     isSaved(note.id).then((v) => { if (live) setSavedState(v); }).catch(() => undefined);
     return () => { live = false; };
-  }, [note.id]);
+  }, [note.id, online]);
   const toggleSaved = async () => {
     if (saved === null) return;
     const next = !saved;
@@ -461,7 +488,7 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
         {sermon && !focused && !tray ? (
           <View style={{ gap: 12, marginTop: 24 }}>
             {card ? <RecordingCardView card={card} playing={playback.playing} onPlay={play} onRetry={() => finish(card.uri, card.ms)} /> : null}
-            {editable ? <SummaryCard text={() => docText(lastDoc.current)} onAdd={(b) => edit(cmd.append([{ type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Summary" }] }, { type: "bulletList", content: b.map((t) => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: t }] }] })) }]))} /> : null}
+            {editable && online ? <SummaryCard text={() => docText(lastDoc.current)} onAdd={(b) => edit(cmd.append([{ type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Summary" }] }, { type: "bulletList", content: b.map((t) => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: t }] }] })) }]))} /> : null}
           </View>
         ) : null}
       </ScrollView>

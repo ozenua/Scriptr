@@ -1,7 +1,8 @@
 import type { Note, NoteType, TiptapDoc } from "@shared/types";
 import { formatRef, parseRefKey } from "@shared/scripture/parse";
 import { api } from "./api";
-import { cached } from "./cache";
+import { cached, cacheUser, writeCache } from "./cache";
+import { isOnline } from "./net";
 import { localNote, overlayCards, overlayNote, serverId } from "./offline-notes";
 import { supabase } from "./supabase";
 
@@ -131,6 +132,31 @@ export async function getNote(id: string): Promise<FullNote | null> {
     return data as FullNote | null;
   });
   return overlayNote(note);
+}
+
+/**
+ * Saves your most recent notes on the phone, in full, so they open with no connection even
+ * if you never opened them here. Runs in the background when online, at most every 10 minutes.
+ */
+let lastSaved = 0;
+let savingFor: string | null = null;
+export async function saveNotesForOffline(limit = 200) {
+  const who = cacheUser();
+  if (!who || !isOnline() || savingFor === who || Date.now() - lastSaved < 10 * 60 * 1000) return;
+  savingFor = who;
+  try {
+    const { data, error } = await supabase
+      .from("notes")
+      .select("*, series:series_id(id, title)")
+      .is("deleted_at", null)
+      .order("updated_at", { ascending: false })
+      .limit(limit);
+    if (error || !data || cacheUser() !== who) return;
+    for (const n of data as FullNote[]) writeCache(`note:${n.id}`, n);
+    lastSaved = Date.now();
+  } finally {
+    savingFor = null;
+  }
 }
 
 /** Created through the web API so the server records scripture references the same way as on the web. */
