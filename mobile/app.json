@@ -8,7 +8,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.scriptr.app"
+      "bundleIdentifier": "com.scriptr.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -16,7 +19,10 @@
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.scriptr.app"
+      "package": "com.scriptr.app",
+      "blockedPermissions": [
+        "android.permission.WRITE_CONTACTS"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -30,12 +36,35 @@
           "backgroundColor": "#f7f7f7"
         }
       ],
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Scriptr uses the microphone to record a sermon into your note, so it can be played back and turned into a transcript."
+        }
+      ],
       "@react-native-community/datetimepicker",
       [
         "expo-contacts",
         {
           "contactsPermission": "Scriptr checks your contacts to show which friends already use it. Nothing from your address book is saved."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Scriptr opens your photos so you can choose a profile picture or a photo of handwritten notes to add to a note.",
+          "cameraPermission": "Scriptr uses the camera to take a profile picture or a photo of handwritten notes to add to a note.",
+          "microphonePermission": "Scriptr uses the microphone to record a sermon into your note, so it can be played back and turned into a transcript."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Scriptr uses your location only when you tap \u201cUse my current location\u201d, to fill in where a sermon took place.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false
         }
       ]
     ],
