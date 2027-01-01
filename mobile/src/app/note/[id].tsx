@@ -4,7 +4,7 @@ import {
 } from "expo-audio";
 import { router, useLocalSearchParams } from "expo-router";
 import { BookOpen, Bookmark, Check, ChevronDown, EllipsisVertical, MapPin, Mic, Plus, Tag, User } from "lucide-react-native";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActionSheetIOS, Alert, Keyboard, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { parseSingleRef, refKey } from "@shared/scripture/parse";
@@ -19,7 +19,7 @@ import { MenuRow, MenuSep, Popover, type Anchor } from "~/components/sheet";
 import { BackButton, CircleButton, Empty, Loading, T } from "~/components/ui";
 import { ShareGroupSheet } from "~/components/share-group-sheet";
 import { ApiError } from "~/lib/api";
-import { docText, EMPTY_DOC, paragraphs, sameDoc, unsupportedTypes } from "~/lib/doc";
+import { docText, forApp, paragraphs, sameDoc } from "~/lib/doc";
 import { cmd, run } from "~/lib/editor-commands";
 import { recentScriptures } from "~/lib/home";
 import { getNote, isSaved, longDate, passageLabel, seriesList, setSaved, type FullNote, type SavePatch, type SeriesCard } from "~/lib/notes";
@@ -108,15 +108,16 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
   }), [initial.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const revision = useRef(initial.revision);
-  const lastDoc = useRef<TiptapDoc>(initial.content ?? EMPTY_DOC);
+  const lastDoc = useRef<TiptapDoc>(forApp(initial.content));
   const pending = useRef<SavePatch>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saving = useRef(false);
   const conflicted = useRef(false);
 
   const sermon = note.note_type === "sermon";
-  const unsupported = unsupportedTypes(initial.content);
-  const editable = unsupported.length === 0;
+  // Every note is editable: anything the editors can't hold is converted (see forApp).
+  const editable = true;
+  const body = useMemo(() => forApp(initial.content), [initial.content]);
 
   const flush = useCallback(async (force = false) => {
     if (timer.current) clearTimeout(timer.current);
@@ -165,10 +166,11 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
   // Only count body changes once the user has been in the editor (or used a tray),
   // so opening a note never rewrites it, even if the editor normalises the document.
   const touched = useRef(false);
-  const editor = useBodyEditor(initial.content ?? EMPTY_DOC, sermon ? "Start writing. Any scripture you mention gets linked for you." : "Start your study…", (doc) => {
-    if (!touched.current || sameDoc(doc, lastDoc.current)) return;
-    lastDoc.current = doc;
-    change({ content: doc });
+  const editor = useBodyEditor(body, sermon ? "Start writing. Any scripture you mention gets linked for you." : "Start your study…", (doc) => {
+    const clean = forApp(doc); // pasted text brings styles the web editor can't hold
+    if (!touched.current || sameDoc(clean, lastDoc.current)) return;
+    lastDoc.current = clean;
+    change({ content: clean });
   });
   useScrollToCaret(editor, scrollRef);
   const { isFocused: focused, isReady } = useBridgeState(editor);
@@ -474,21 +476,12 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
         {editable ? (
           <View style={{ minHeight: 200 }}>
             {/* The editor takes a few seconds to start, so show the text meanwhile. */}
-            {!isReady ? <RichText doc={initial.content} /> : null}
+            {!isReady ? <RichText doc={body} /> : null}
             <View style={isReady ? null : { position: "absolute", left: 0, right: 0, top: 0, opacity: 0 }}>
               <BodyEditor editor={editor} onRef={(key) => { editor.blur(); setTray(null); setPreview(key); }} />
             </View>
           </View>
-        ) : (
-          <>
-            <View style={{ backgroundColor: color.sunken, borderRadius: 14, padding: 14, marginBottom: 16 }}>
-              <T size={14} tone={color.secondary} style={{ lineHeight: 20 }}>
-                This note has a code block or divider, which the app can't edit yet, so the body is read-only here. You can still change the title and details, or edit everything on the web.
-              </T>
-            </View>
-            <RichText doc={initial.content} />
-          </>
-        )}
+        ) : null}
 
         {sermon && !focused && !tray ? (
           <View style={{ gap: 12, marginTop: 24 }}>
