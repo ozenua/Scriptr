@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
+import { cleanForWeb } from "@/lib/notes/clean";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import UnderlineExt from "@tiptap/extension-underline";
@@ -156,7 +157,7 @@ export function NoteEditor({ note, scriptures: initialScriptures, topics, noteTo
       ScriptureHighlight,
       Shortcuts,
     ],
-    content: note.content,
+    content: cleanForWeb(note.content),
     editorProps: {
       attributes: { class: "note-editor", "aria-label": "Note content", role: "textbox", "aria-multiline": "true" },
     },

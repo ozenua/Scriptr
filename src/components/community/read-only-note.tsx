@@ -1,5 +1,6 @@
 "use client";
 
+import { cleanForWeb } from "@/lib/notes/clean";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import UnderlineExt from "@tiptap/extension-underline";
@@ -24,7 +25,7 @@ export function ReadOnlyNote({ content }: { content: TiptapDoc }) {
       TaskItem.configure({ nested: true }),
       ScriptureHighlight,
     ],
-    content,
+    content: cleanForWeb(content),
     editorProps: { attributes: { class: "note-editor", "aria-label": "Shared note", "aria-readonly": "true" } },
   });
   return <EditorContent editor={editor} />;
