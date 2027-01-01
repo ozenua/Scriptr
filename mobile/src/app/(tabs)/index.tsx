@@ -9,7 +9,7 @@ import { EmptyState } from "~/components/empty-state";
 import { myNotifications } from "~/lib/community";
 import { NoteRow } from "~/components/note-card";
 import { Screen } from "~/components/screen";
-import { Card, CircleButton, Divider, Empty, Loading, Pill, SectionHeader, T } from "~/components/ui";
+import { Card, Divider, Empty, Loading, Pill, SectionHeader, T } from "~/components/ui";
 import { displayName, initials, useAuth } from "~/lib/auth";
 import { recentScriptures } from "~/lib/home";
 import { loadProgress } from "~/lib/progress";
@@ -120,15 +120,19 @@ export default function Home() {
           <T size={18} weight="semibold" lines={1}>{greeting()}, {name.split(" ")[0]}</T>
           <T size={13} tone={color.secondary}>{longDate(today)}</T>
         </View>
-        <View>
-          <CircleButton label={data?.unread ? `Notifications, ${data.unread} new` : "Notifications"} onPress={() => router.push("/notifications")}><Bell size={20} color={color.ink} /></CircleButton>
-          {data?.unread ? (
-            <View pointerEvents="none" style={{ position: "absolute", top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: color.accent, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: color.page }}>
-              <T size={10} weight="semibold" tone="#fff">{data.unread > 9 ? "9+" : data.unread}</T>
-            </View>
-          ) : null}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: color.surface, borderRadius: 22, paddingHorizontal: 4, height: 44 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={data?.unread ? `Notifications, ${data.unread} new` : "Notifications"} onPress={() => router.push("/notifications")} hitSlop={4} style={({ pressed }) => ({ padding: 10, opacity: pressed ? 0.5 : 1 })}>
+            <Bell size={19} color={color.ink} />
+            {data?.unread ? (
+              <View pointerEvents="none" style={{ position: "absolute", top: 2, right: 1, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: color.accent, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: color.surface }}>
+                <T size={10} weight="semibold" tone="#fff">{data.unread > 9 ? "9+" : data.unread}</T>
+              </View>
+            ) : null}
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={() => router.push("/search")} hitSlop={4} style={({ pressed }) => ({ padding: 10, opacity: pressed ? 0.5 : 1 })}>
+            <Search size={19} color={color.ink} />
+          </Pressable>
         </View>
-        <CircleButton label="Search" onPress={() => router.push("/search")}><Search size={20} color={color.ink} /></CircleButton>
       </View>
 
       {error ? <View style={{ marginTop: 24 }}><Empty title="Couldn't load your notes" body={error} /></View> : null}
