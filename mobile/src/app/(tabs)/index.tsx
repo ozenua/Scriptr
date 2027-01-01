@@ -1,11 +1,12 @@
 import { router } from "expo-router";
-import { ArrowRight, ChevronRight, Layers, Search } from "lucide-react-native";
+import { ArrowRight, Bell, ChevronRight, Layers, Search } from "lucide-react-native";
 import { Fragment } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { BadgeCoin } from "~/components/badge-coin";
 import { BadgeEarned } from "~/components/badge-earned";
 import { earnedBadges } from "@/lib/progress/compute";
 import { EmptyState } from "~/components/empty-state";
+import { myNotifications } from "~/lib/community";
 import { NoteRow } from "~/components/note-card";
 import { Screen } from "~/components/screen";
 import { Card, CircleButton, Divider, Empty, Loading, Pill, SectionHeader, T } from "~/components/ui";
@@ -81,14 +82,15 @@ export default function Home() {
   const { session } = useAuth();
   const name = displayName(session);
   const { data, error, refreshing, refresh } = useLoad(async () => {
-    const [recent, series, scriptures, progress, back] = await Promise.all([
+    const [recent, series, scriptures, progress, back, nudges] = await Promise.all([
       noteCards({ order: "newest", limit: 60 }),
       seriesList(3),
       recentScriptures(10).catch(() => []),
       loadProgress().catch(() => null),
       returnTo().catch(() => null),
+      myNotifications().catch(() => []),
     ]);
-    return { recent, series, scriptures, progress, badges: progress ? earnedBadges(progress.progress.badges) : [], back };
+    return { recent, series, scriptures, progress, badges: progress ? earnedBadges(progress.progress.badges) : [], back, unread: nudges.filter((n) => n.unread).length };
   });
 
   // This week (Monday to Sunday): which days have a note.
@@ -114,6 +116,14 @@ export default function Home() {
         <View style={{ flex: 1 }}>
           <T size={18} weight="semibold" lines={1}>{greeting()}, {name.split(" ")[0]}</T>
           <T size={13} tone={color.secondary}>{longDate(today)}</T>
+        </View>
+        <View>
+          <CircleButton label={data?.unread ? `Notifications, ${data.unread} new` : "Notifications"} onPress={() => router.push("/notifications")}><Bell size={20} color={color.ink} /></CircleButton>
+          {data?.unread ? (
+            <View pointerEvents="none" style={{ position: "absolute", top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: color.accent, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: color.page }}>
+              <T size={10} weight="semibold" tone="#fff">{data.unread > 9 ? "9+" : data.unread}</T>
+            </View>
+          ) : null}
         </View>
         <CircleButton label="Search" onPress={() => router.push("/search")}><Search size={20} color={color.ink} /></CircleButton>
       </View>

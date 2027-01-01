@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, BookOpen, ChevronRight, Layers, Mic, NotebookPen, Search, Sparkles, Star } from "lucide-react";
+import { ArrowRight, Bell, BookOpen, ChevronRight, Layers, Mic, NotebookPen, Search, Sparkles, Star } from "lucide-react";
 import { requireUser } from "@/lib/supabase/server";
 import { localToday, noteCards, type NoteCardData } from "@/lib/queries";
 import { NewNoteButton } from "@/components/shell/new-note";
 import { EmptyState, cx } from "@/components/ui";
 import { Avatar } from "@/components/community/avatar";
+import { myNotifications } from "@/lib/community/encouragements";
 import { BadgeCoin } from "@/components/progress/badge-coin";
 import { NewBadges } from "@/components/progress/new-badges";
 import { formatDate, plural } from "@/lib/format";
@@ -37,13 +38,15 @@ export default async function Home() {
   const tz = prefs?.timezone ?? "UTC";
   const today = localToday(tz);
 
-  const [recent, seriesRes, scriptRes, aiRes, prog] = await Promise.all([
+  const [recent, seriesRes, scriptRes, aiRes, prog, nudges] = await Promise.all([
     noteCards(supabase, { limit: 5, order: "newest" }),
     supabase.from("series").select("id, title, last_accessed_at, updated_at, notes(count)").order("last_accessed_at", { ascending: false, nullsFirst: false }).order("updated_at", { ascending: false }).limit(3),
     supabase.from("scripture_library").select("ref_key, note_count, last_referenced").order("last_referenced", { ascending: false }).limit(10),
     supabase.from("ai_insights").select("target_id, content").eq("scope", "note_topics").eq("status", "ready").order("finished_at", { ascending: false }).limit(12),
     loadProgress(supabase, user.id),
+    myNotifications(supabase),
   ]);
+  const unread = nudges.filter((n) => n.unread).length;
   const { data: summaries } = recent.length
     ? await supabase.from("ai_insights").select("target_id").eq("scope", "note_summary").eq("status", "ready").in("target_id", recent.map((n) => n.id))
     : { data: [] as { target_id: string }[] };
@@ -73,9 +76,19 @@ export default async function Home() {
           <p className="text-[13px] text-ink-faint">{dateLine}</p>
         </div>
       </div>
+      <div className="flex shrink-0 items-center gap-2">
+      <Link href="/notifications" aria-label={unread ? `Notifications, ${unread} new` : "Notifications"} className="relative grid size-[46px] shrink-0 place-items-center rounded-full bg-surface text-ink hover:bg-sunken">
+        <Bell className="size-[21px]" aria-hidden />
+        {unread ? (
+          <span className="absolute -top-0.5 -right-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-page bg-accent px-1 text-[10px] font-semibold text-white" aria-hidden>
+            {unread > 9 ? "9+" : unread}
+          </span>
+        ) : null}
+      </Link>
       <Link href="/search" aria-label="Search notes" className="grid size-[46px] shrink-0 place-items-center rounded-full bg-surface text-ink hover:bg-sunken">
         <Search className="size-[21px]" aria-hidden />
       </Link>
+      </div>
     </header>
   );
 

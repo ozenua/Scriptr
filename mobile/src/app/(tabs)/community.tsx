@@ -8,9 +8,9 @@ import { Segmented } from "~/components/segmented";
 import { Sheet } from "~/components/sheet";
 import { Card, Loading, T } from "~/components/ui";
 import {
-  addFriendByCode, challengeStatus, createGroup, findByEmail, firstName, groupShare, inviteLink, joinGroup, loadCommunity, myEncouragements,
-  markEncouragementsSeen, requestFriend, respondFriend, scoreChallenge, sendEncouragement,
-  type Community, type Encouragement, type Friend, type Match,
+  addFriendByCode, challengeStatus, createGroup, findByEmail, firstName, groupShare, inviteLink, joinGroup, loadCommunity, myNotifications,
+  requestFriend, respondFriend, scoreChallenge, sendEncouragement,
+  type Community, type Friend, type Match,
 } from "~/lib/community";
 import { useLoad } from "~/lib/use-load";
 import { color } from "~/theme";
@@ -20,12 +20,11 @@ type Open = null | "group" | "friends" | "requests" | "join" | { encourage: Frie
 
 export default function CommunityTab() {
   const router = useRouter();
-  const { data, error, refreshing, refresh } = useLoad(async () => ({ c: await loadCommunity(), nudges: await myEncouragements() }));
+  const { data, error, refreshing, refresh } = useLoad(async () => ({ c: await loadCommunity(), unread: (await myNotifications()).filter((n) => n.unread).length }));
   const [tab, setTab] = useState<Tab>("groups");
   const [open, setOpen] = useState<Open>(null);
   const c = data?.c;
-  const nudges = data?.nudges ?? [];
-  const unseen = nudges.filter((n) => !n.seen_at).length;
+  const unseen = data?.unread ?? 0;
   const bell = (c?.incoming.length ?? 0) + unseen;
   const close = () => setOpen(null);
   const done = () => { close(); refresh(); };
@@ -110,7 +109,7 @@ export default function CommunityTab() {
       <NewGroupSheet visible={open === "group"} onClose={close} onCreated={(id) => { done(); router.push(`/group/${id}`); }} />
       <AddFriendsSheet visible={open === "friends"} onClose={close} onDone={done} code={c?.profile?.friend_code ?? null} />
       <JoinSheet visible={open === "join"} onClose={close} onJoined={(id) => { done(); if (id) router.push(`/group/${id}`); }} />
-      <RequestsSheet visible={open === "requests"} onClose={close} onChanged={refresh} incoming={c?.incoming ?? []} nudges={nudges} />
+      <RequestsSheet visible={open === "requests"} onClose={close} onChanged={refresh} incoming={c?.incoming ?? []} unread={unseen} onNotifications={() => { close(); router.push("/notifications"); }} />
       <EncourageSheet friend={typeof open === "object" && open ? open.encourage : null} progress={c} onClose={close} />
     </Screen>
   );
@@ -297,17 +296,23 @@ function JoinSheet({ visible, onClose, onJoined }: { visible: boolean; onClose: 
   );
 }
 
-function RequestsSheet({ visible, onClose, onChanged, incoming, nudges }: { visible: boolean; onClose: () => void; onChanged: () => void; incoming: Friend[]; nudges: Encouragement[] }) {
+function RequestsSheet({ visible, onClose, onChanged, incoming, unread, onNotifications }: { visible: boolean; onClose: () => void; onChanged: () => void; incoming: Friend[]; unread: number; onNotifications: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const respond = async (f: Friend, accept: boolean) => {
     setBusy(f.id);
     try { await respondFriend(f.id, accept); onChanged(); } catch (e) { Alert.alert("Couldn't do that", e instanceof Error ? e.message : ""); } finally { setBusy(null); }
   };
-  const closeAndMark = () => { if (nudges.some((n) => !n.seen_at)) markEncouragementsSeen().then(onChanged); onClose(); };
   return (
-    <Sheet visible={visible} onClose={closeAndMark} gap={18}>
-      <SheetHead title="Requests" onClose={closeAndMark} />
-      {!incoming.length && !nudges.length ? <T size={14} tone={color.secondary}>Nothing new. Friend requests and encouragements show up here.</T> : null}
+    <Sheet visible={visible} onClose={onClose} gap={18}>
+      <SheetHead title="Requests" onClose={onClose} />
+      {unread ? (
+        <Pressable accessibilityRole="button" onPress={onNotifications} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 16, backgroundColor: color.accentSoft, opacity: pressed ? 0.6 : 1 })}>
+          <Heart size={18} color={color.accent} fill={color.accent} />
+          <T size={15} weight="medium" style={{ flex: 1 }}>{unread === 1 ? "1 new encouragement" : `${unread} new encouragements`}</T>
+          <ChevronRight size={18} color={color.secondary} />
+        </Pressable>
+      ) : null}
+      {!incoming.length && !unread ? <T size={14} tone={color.secondary}>No friend requests. Encouragements are in Notifications on Home.</T> : null}
       {incoming.map((f) => (
         <View key={f.id} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <Avatar id={f.id} name={f.full_name} />
@@ -321,17 +326,6 @@ function RequestsSheet({ visible, onClose, onChanged, incoming, nudges }: { visi
           <Pressable disabled={busy === f.id} onPress={() => respond(f, true)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: color.inverse }}>
             <T size={13} weight="semibold" tone="#fff">Accept</T>
           </Pressable>
-        </View>
-      ))}
-      {nudges.length ? <T size={11} weight="semibold" tone={color.grey}>ENCOURAGEMENTS</T> : null}
-      {nudges.slice(0, 8).map((n) => (
-        <View key={n.id} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-          <Avatar id={n.sender} name={n.sender_name} size={36} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <T size={14} weight={n.seen_at ? "regular" : "medium"}>“{n.message}”</T>
-            <T size={12} tone={color.grey}>{firstName(n.sender_name)} · {new Date(n.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</T>
-          </View>
-          {!n.seen_at ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color.coral }} /> : null}
         </View>
       ))}
     </Sheet>

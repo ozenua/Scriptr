@@ -178,3 +178,21 @@ export async function noteSharing(noteId: string) {
     .map((g) => ({ ...g, shared: on.has(g.id) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+// ---------------------------------------------------------------------------
+// Notifications: encouragements and emoji reactions (migration 20270101000001)
+// ---------------------------------------------------------------------------
+const notOn = (r: Result<unknown>, what: string) =>
+  "error" in r && /schema cache|does not exist|could not find/i.test(r.error) ? { error: `${what} aren't switched on yet.` } : r;
+
+export async function markNotificationsSeen() {
+  const r = await rpc("mark_notifications_seen");
+  if ("error" in r) await rpc("mark_encouragements_seen");
+  revalidatePath("/home");
+  revalidatePath("/notifications");
+  return { ok: true as const };
+}
+
+export async function reactToEncouragement(id: string, emoji: string) {
+  return done(notOn(await rpc("react_to_encouragement", { enc: id, emoji }), "Reactions"), "/notifications");
+}

@@ -176,3 +176,57 @@ export async function sendEncouragement(id: string, message: string) {
   }
 }
 export const markEncouragementsSeen = () => supabase.rpc("mark_encouragements_seen").then(() => undefined);
+
+/* ---------- notifications (migration 20270101000001) ---------- */
+
+export const REACTIONS = ["🙏", "❤️", "🙌", "😊", "🔥"] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
+/** An encouragement you received, or a friend's reaction to one you sent. */
+export interface AppNotification {
+  id: string;
+  kind: "encouragement" | "reaction";
+  person: string;
+  person_name: string;
+  message: string;
+  reaction: Reaction | null;
+  created_at: string;
+  unread: boolean;
+}
+
+const missing = (e: { message?: string } | null) => !!e && /schema cache|does not exist|could not find/i.test(e.message ?? "");
+
+/** Newest first. Before the reactions migration runs, falls back to received encouragements. */
+export async function myNotifications(): Promise<AppNotification[]> {
+  const { data, error } = await supabase.rpc("my_notifications");
+  if (!error) return (data ?? []) as AppNotification[];
+  if (!missing(error)) throw new Error(error.message);
+  return (await myEncouragements()).map((e) => ({
+    id: e.id, kind: "encouragement", person: e.sender, person_name: e.sender_name, message: e.message, reaction: null, created_at: e.created_at, unread: !e.seen_at,
+  }));
+}
+
+export async function reactToEncouragement(id: string, emoji: Reaction) {
+  try {
+    await rpc("react_to_encouragement", { enc: id, emoji });
+  } catch (e) {
+    if (e instanceof Error && missing(e)) throw new Error("Reactions aren't switched on yet.");
+    throw e;
+  }
+}
+
+export async function markNotificationsSeen() {
+  const { error } = await supabase.rpc("mark_notifications_seen");
+  if (missing(error)) await markEncouragementsSeen();
+}
+
+/** "just now", "3h ago", "yesterday", "12 Dec". */
+export function sentAgo(iso: string, now = new Date()) {
+  const mins = Math.round((now.getTime() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  if (hours < 48) return "yesterday";
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}

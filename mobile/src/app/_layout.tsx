@@ -29,6 +29,7 @@ function Gate() {
       <Stack.Screen name="series/[id]/add" />
       <Stack.Screen name="search" options={{ animation: "fade" }} />
       <Stack.Screen name="trash" />
+      <Stack.Screen name="notifications" />
       <Stack.Screen name="badges/index" />
       <Stack.Screen name="badges/[id]" />
     </Stack>
