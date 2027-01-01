@@ -3,6 +3,7 @@ import type { NoteType } from "@shared/types";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import { useEffect, useState } from "react";
+import { AppState } from "react-native";
 import { api, ApiError } from "./api";
 import { cacheUser } from "./cache";
 import { isOnline, onOnlineChange } from "./net";
@@ -75,6 +76,18 @@ export function usePending() {
   return n;
 }
 
+/** Runs whenever the outbox changes (saved offline, or sent). */
+export function onPendingChange(fn: () => void) {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+}
+
+/** Whether this note still has anything waiting on the phone. */
+export function hasPending(id: string) {
+  const real = resolve(id);
+  return !!box.created[real] || !!box.edits[real] || box.trashed.includes(real);
+}
+
 /** Runs after a sync sends anything, so screens can reload with server ids. */
 const synced = new Set<() => void>();
 export function onSynced(fn: () => void) {
@@ -132,6 +145,7 @@ export async function persistNote(id: string, patch: SavePatch, base: number, no
       b.created[real] = { ...n, ...patch, content_text: patch.content ? docToText(patch.content) : n.content_text, updated_at: new Date().toISOString() } as FullNote;
       persist();
     }
+    if (isOnline()) sync(); // made offline, now back online: create it on the server
     return { revision: 0, offline: true };
   }
   const rev = Math.max(base, b.revisions[real] ?? 0);
@@ -267,8 +281,10 @@ async function createOnServer(n: Pick<FullNote, "note_type" | "title" | "content
 async function run() {
   const b = await current();
   if (!isOnline() || !boxUser || !pendingCount()) return;
-  const { data } = await supabase.auth.getSession();
-  if (!data.session) return; // renewing the sign-in comes first
+  let { data } = await supabase.auth.getSession();
+  // After a while offline the sign-in has expired; renew it before sending anything.
+  if (!data.session) data = (await supabase.auth.refreshSession().catch(() => ({ data: { session: null } }))).data as typeof data;
+  if (!data.session) return; // tried again on the next sync tick
   let sent = false;
   try {
     for (const [localId, n] of Object.entries(b.created)) {
@@ -281,6 +297,12 @@ async function run() {
       if (n.primary_scripture) revision = (await saveNote(id, { primary_scripture: n.primary_scripture }, 1, true)).revision;
       b.ids[localId] = id;
       b.revisions[id] = revision;
+      // Typed into while it was being created: send what was added as a normal edit.
+      const latest = b.created[localId];
+      if (latest && latest !== n) {
+        const { title, content, minister_name, location, study_topic, primary_scripture, note_date } = latest;
+        b.edits[id] = { base: revision, patch: { title, content, minister_name, location, study_topic, primary_scripture, note_date } as SavePatch, note_type: latest.note_type, title };
+      }
       delete b.created[localId];
       persist();
       sent = true;
@@ -317,13 +339,31 @@ async function run() {
       persist();
       sent = true;
     }
-  } catch {
-    // Left in the outbox; the next sync (reconnect, foreground, next save) tries again.
+  } catch (e) {
+    // Left in the outbox; the next sync (reconnect, foreground, next save, or the timer) tries again.
+    if (e instanceof ApiError && e.status === 401) await supabase.auth.refreshSession().catch(() => undefined);
+    if (__DEV__) console.warn("[sync] will retry:", e instanceof Error ? e.message : e);
   } finally {
     if (sent) for (const fn of synced) fn();
   }
 }
 
+/** Syncs if anything is waiting and the app is online and signed in. Cheap when there's nothing. */
+export async function syncIfPending() {
+  if (!isOnline() || !cacheUser()) return;
+  await current();
+  if (pendingCount()) await sync();
+}
+
+// Sync is never left waiting for one moment: it runs when the connection returns, when the
+// app opens or comes back to the foreground, right after sign-in, and every 20 seconds while
+// anything is still waiting (so a failed attempt, like an expired sign-in, is retried).
 onOnlineChange((up) => {
-  if (up) sync();
+  if (up) syncIfPending();
 });
+AppState.addEventListener("change", (state) => {
+  if (state === "active") syncIfPending();
+});
+setInterval(() => {
+  if (pendingCount()) syncIfPending();
+}, 20_000);

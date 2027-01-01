@@ -3,6 +3,7 @@ import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { clearUserData, setCacheUser } from "./cache";
 import { onOnlineChange } from "./net";
+import { syncIfPending } from "./offline-notes";
 import { supabase } from "./supabase";
 
 /**
@@ -35,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const signedIn = (s: Session) => {
       setCacheUser(s.user.id);
+      setTimeout(() => syncIfPending().catch(() => undefined), 0); // anything written offline goes up now
       setSession(s);
       setOffline(false);
       const last: LastLogin = { userId: s.user.id, email: s.user.email ?? null, at: new Date().toISOString() };

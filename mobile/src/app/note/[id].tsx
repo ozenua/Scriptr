@@ -23,7 +23,7 @@ import { docText, EMPTY_DOC, paragraphs, sameDoc, unsupportedTypes } from "~/lib
 import { cmd, run } from "~/lib/editor-commands";
 import { recentScriptures } from "~/lib/home";
 import { getNote, isSaved, longDate, passageLabel, seriesList, setSaved, type FullNote, type SavePatch, type SeriesCard } from "~/lib/notes";
-import { persistNote, trashNoteAnywhere } from "~/lib/offline-notes";
+import { hasPending, onPendingChange, persistNote, trashNoteAnywhere } from "~/lib/offline-notes";
 import { transcribe, uploadRecording } from "~/lib/recording";
 import { createSeries, preferredBible, recentPreachers, setNoteSeries, warmPassages } from "~/lib/sermon";
 import { OfflineError } from "~/lib/cache";
@@ -101,6 +101,11 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
     }, 400);
     return () => { live = false; clearTimeout(timer); };
   }, [initial.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Saved on this phone" becomes "Saved" as soon as the background sync sends this note.
+  useEffect(() => onPendingChange(() => {
+    if (!hasPending(initial.id)) setState((st) => (st === "local" ? "saved" : st));
+  }), [initial.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const revision = useRef(initial.revision);
   const lastDoc = useRef<TiptapDoc>(initial.content ?? EMPTY_DOC);
