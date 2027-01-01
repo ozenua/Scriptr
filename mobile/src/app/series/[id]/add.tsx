@@ -67,7 +67,8 @@ export default function AddSermons() {
             placeholderTextColor={color.muted}
             selectionColor={color.coral}
             accessibilityLabel="Search your sermons"
-            style={{ flex: 1, fontFamily: font.medium, fontSize: 16, color: color.text, paddingVertical: 0 }}
+            maxFontSizeMultiplier={1.4}
+            style={{ flex: 1, alignSelf: "stretch", fontFamily: font.medium, fontSize: 16, color: color.text, paddingVertical: 0 }}
           />
         </View>
       </View>

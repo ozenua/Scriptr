@@ -132,7 +132,8 @@ export function LocationSheet({ visible, onClose, onPick }: { visible: boolean; 
           autoCapitalize="words"
           returnKeyType="done"
           onSubmitEditing={() => q.trim() && onPick(q.trim())}
-          style={{ flex: 1, fontFamily: font.regular, fontSize: 16, color: color.text, letterSpacing: track(16), paddingVertical: 0 }}
+          maxFontSizeMultiplier={1.4}
+          style={{ flex: 1, alignSelf: "stretch", fontFamily: font.regular, fontSize: 16, color: color.text, letterSpacing: track(16), paddingVertical: 0 }}
         />
       </View>
       {q.trim() ? (

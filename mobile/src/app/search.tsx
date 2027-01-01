@@ -78,7 +78,8 @@ export default function Search() {
             autoCapitalize="none"
             selectionColor={color.coral}
             accessibilityLabel="Search"
-            style={{ flex: 1, fontFamily: font.medium, fontSize: 16, color: color.text, paddingVertical: 0 }}
+            maxFontSizeMultiplier={1.4}
+            style={{ flex: 1, alignSelf: "stretch", fontFamily: font.medium, fontSize: 16, color: color.text, paddingVertical: 0 }}
           />
           {busy ? <ActivityIndicator size="small" color={color.muted} /> : q ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8} onPress={() => { setQ(""); input.current?.focus(); }}>
