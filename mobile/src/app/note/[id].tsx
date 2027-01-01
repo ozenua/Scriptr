@@ -555,7 +555,8 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
         date={note.note_date}
         onPreacher={() => { setSheet(null); setTimeout(editPreacher, 280); }}
         onSeries={() => { setSheet(null); setTimeout(() => openMenu("series"), 280); }}
-        onLocation={() => setSheet("location")}
+        // iOS can't present a sheet while another is still closing: wait for Details to finish.
+        onLocation={() => { setSheet(null); setTimeout(() => setSheet("location"), 280); }}
         onDate={(note_date) => editField({ note_date })}
       />
       <LocationSheet visible={sheet === "location"} onClose={() => setSheet(null)} onPick={(location) => { setSheet(null); if (location !== note.location) editField({ location }); }} />
