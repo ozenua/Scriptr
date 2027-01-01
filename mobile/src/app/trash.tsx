@@ -59,7 +59,7 @@ export default function Trash() {
     <Screen tabBar={false} refreshing={refreshing} onRefresh={refresh}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
         <BackButton onPress={() => router.back()} />
-        <T size={14} tone={color.secondary} style={{ flex: 1 }}>My notes  /  Trash</T>
+        <View style={{ flex: 1 }} />
         {notes.length ? (
           <Pressable accessibilityRole="button" onPress={empty} hitSlop={10}>
             <T size={16} weight="medium" tone={color.danger}>Empty</T>

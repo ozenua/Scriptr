@@ -45,7 +45,6 @@ export default function SharedNote() {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color.surface, alignItems: "center", justifyContent: "center" }}>
           <ChevronLeft size={20} color={color.ink} />
         </Pressable>
-        <T size={15} weight="medium" tone={color.secondary} style={{ flex: 1 }} lines={1}>{data?.group ?? ""}</T>
       </View>
       {!data && !error ? <Loading /> : null}
       {error ? <T tone={color.danger}>{error}</T> : null}

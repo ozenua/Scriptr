@@ -56,7 +56,7 @@ export default function GroupScreen() {
     <Screen tabBar={false} refreshing={refreshing} onRefresh={refresh}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 14 }}>
         <Back onPress={() => router.back()} />
-        <T size={15} weight="medium" tone={color.secondary} style={{ flex: 1 }}>Community</T>
+        <View style={{ flex: 1 }} />
         <Pressable accessibilityRole="button" accessibilityLabel="Group options" hitSlop={10} onPress={() => setOpen("menu")}>
           <MoreVertical size={20} color={color.icon} />
         </Pressable>

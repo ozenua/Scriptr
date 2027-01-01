@@ -20,7 +20,7 @@ import {
 import { useLoad } from "~/lib/use-load";
 import { color } from "~/theme";
 
-type Open = null | "profile" | "password" | "delete" | "translation" | "display" | "reminders" | "privacy" | "about";
+type Open = null | "translation" | "display" | "reminders" | "privacy" | "about";
 
 function Group({ children }: { children: ReactNode[] }) {
   const items = children.filter(Boolean);
@@ -82,7 +82,7 @@ export default function Settings() {
     <Screen onRefresh={refresh}>
       <T size={28} weight="bold" style={{ marginTop: 12, marginBottom: 18 }}>Settings</T>
       <View style={{ gap: 14 }}>
-        <Pressable onPress={() => setOpen("profile")} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+        <Pressable onPress={() => router.push("/profile/edit")} accessibilityRole="button" accessibilityLabel="Edit profile" style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
           <Card style={{ padding: 18, flexDirection: "row", alignItems: "center", gap: 14 }}>
             <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: color.inverse, alignItems: "center", justifyContent: "center" }}>
               <T size={20} weight="semibold" tone={color.onInverse}>{initials(name)}</T>
@@ -134,9 +134,6 @@ export default function Settings() {
         <T size={12} tone={color.muted} style={{ textAlign: "center" }}>Scriptr 1.0 · made in Lagos</T>
       </View>
 
-      <ProfileSheet visible={open === "profile"} onClose={close} data={data} name={name} onSaved={refresh} onPassword={() => setOpen("password")} onDelete={() => setOpen("delete")} />
-      <PasswordSheet visible={open === "password"} onClose={close} />
-      <DeleteSheet visible={open === "delete"} onClose={close} email={data?.email ?? session?.user.email ?? ""} />
       <TranslationSheet visible={open === "translation"} onClose={close} value={translation} onPick={(id) => { close(); savePref({ default_bible_version: id }); }} />
       <Sheet visible={open === "display"} onClose={close} gap={14}>
         <SheetHead title="Scripture in notes" onClose={close} />
@@ -170,92 +167,8 @@ function PickRow({ label, sub, on, onPress }: { label: string; sub?: string; on:
   );
 }
 
-function ProfileSheet({ visible, onClose, data, name, onSaved, onPassword, onDelete }: {
-  visible: boolean; onClose: () => void; data: SettingsData | null; name: string; onSaved: () => void; onPassword: () => void; onDelete: () => void;
-}) {
-  const [draft, setDraft] = useState(name);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (visible) { setDraft(name); setErr(null); } }, [visible, name]);
-  const save = async () => {
-    setBusy(true); setErr(null);
-    try { await updateName(draft); onSaved(); onClose(); } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't save."); } finally { setBusy(false); }
-  };
-  return (
-    <Sheet visible={visible} onClose={onClose} gap={18}>
-      <SheetHead title="Your profile" onClose={onClose} />
-      <Field label="Name" value={draft} onChangeText={setDraft} maxLength={120} autoCapitalize="words" />
-      <View style={{ gap: 6 }}>
-        <T size={12} weight="medium" tone={color.secondary}>Email</T>
-        <T size={15} tone={color.text}>{data?.email}</T>
-      </View>
-      <ErrorLine text={err} />
-      <SheetButton label="Save" onPress={save} busy={busy} disabled={!draft.trim() || draft.trim() === name} />
-      <View style={{ backgroundColor: color.field, borderRadius: 18 }}>
-        <Pressable onPress={onPassword} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 16 }}>
-          <KeyRound size={19} color={color.icon} />
-          <T size={15} weight="medium" style={{ flex: 1 }}>Change password</T>
-          <ChevronRight size={17} color={color.grey} />
-        </Pressable>
-        <View style={{ height: 1, backgroundColor: color.hairline }} />
-        <Pressable onPress={onDelete} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 16 }}>
-          <UserX size={19} color={color.danger} />
-          <T size={15} weight="medium" tone={color.danger} style={{ flex: 1 }}>Delete account</T>
-          <ChevronRight size={17} color={color.grey} />
-        </Pressable>
-      </View>
-    </Sheet>
-  );
-}
 
-function PasswordSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const [cur, setCur] = useState("");
-  const [next, setNext] = useState("");
-  const [again, setAgain] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const reset = () => { setCur(""); setNext(""); setAgain(""); setErr(null); };
-  const save = async () => {
-    setBusy(true); setErr(null);
-    try { await changePassword(cur, next, again); reset(); onClose(); Alert.alert("Password changed", "Use the new one next time you sign in."); }
-    catch (e) { setErr(e instanceof Error ? e.message : "Couldn't change it."); } finally { setBusy(false); }
-  };
-  return (
-    <Sheet visible={visible} onClose={() => { reset(); onClose(); }} gap={16}>
-      <SheetHead title="Change password" onClose={() => { reset(); onClose(); }} />
-      <Field label="Current password" value={cur} onChangeText={setCur} secureTextEntry autoCapitalize="none" textContentType="password" />
-      <Field label="New password" value={next} onChangeText={setNext} secureTextEntry autoCapitalize="none" textContentType="newPassword" placeholder="At least 8 characters" />
-      <Field label="New password again" value={again} onChangeText={setAgain} secureTextEntry autoCapitalize="none" textContentType="newPassword" />
-      <ErrorLine text={err} />
-      <SheetButton label="Change password" onPress={save} busy={busy} disabled={!cur || !next || !again} />
-    </Sheet>
-  );
-}
 
-function DeleteSheet({ visible, onClose, email }: { visible: boolean; onClose: () => void; email: string }) {
-  const [typed, setTyped] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const matches = typed.trim().toLowerCase() === email.toLowerCase() && !!email;
-  const run = () => Alert.alert("Delete your account for good?", "Every note, recording and series is erased. This can't be undone.", [
-    { text: "Cancel", style: "cancel" },
-    { text: "Delete everything", style: "destructive", onPress: async () => {
-      setBusy(true); setErr(null);
-      try { await deleteAccount(typed); } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't delete the account."); } finally { setBusy(false); }
-    } },
-  ]);
-  return (
-    <Sheet visible={visible} onClose={() => { setTyped(""); onClose(); }} gap={16}>
-      <SheetHead title="Delete account" onClose={() => { setTyped(""); onClose(); }} />
-      <T size={14} tone={color.secondary} style={{ lineHeight: 21 }}>
-        This permanently erases your notes, recordings, series, progress and groups you own. Export your notes first if you want a copy.
-      </T>
-      <Field label={`Type ${email} to confirm`} value={typed} onChangeText={setTyped} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" />
-      <ErrorLine text={err} />
-      <SheetButton label="Delete my account" tone="danger" onPress={run} busy={busy} disabled={!matches} />
-    </Sheet>
-  );
-}
 
 function TranslationSheet({ visible, onClose, value, onPick }: { visible: boolean; onClose: () => void; value: string; onPick: (id: string) => void }) {
   return (

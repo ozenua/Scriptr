@@ -23,7 +23,7 @@ function shortDate(iso: string) {
 }
 
 /**
- * Figma "MY NOTES / series detail": breadcrumb, note count and date range, the series summary
+ * Figma "MY NOTES / series detail": note count and date range, the series summary
  * on request, the sermons in preached order with drag handles, and a dashed "add" row.
  */
 export default function SeriesScreen() {
@@ -183,7 +183,7 @@ export default function SeriesScreen() {
     <Screen tabBar={false} refreshing={refreshing} onRefresh={() => { if (!editing) refresh(); }} scrollEnabled={!drag}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
         <BackButton onPress={() => router.back()} />
-        <T size={14} tone={color.secondary} style={{ flex: 1 }}>My notes  /  Series</T>
+        <View style={{ flex: 1 }} />
         {editing ? (
           <Pressable accessibilityRole="button" onPress={done} disabled={saving} hitSlop={10}>
             {saving ? <ActivityIndicator color={color.coral} /> : <T size={16} weight="semibold" tone={color.coral}>Done</T>}

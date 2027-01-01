@@ -31,7 +31,7 @@ export default function Notifications() {
     <Screen tabBar={false} refreshing={refreshing} onRefresh={refresh}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
         <BackButton onPress={() => router.back()} />
-        <T size={14} tone={color.secondary} style={{ flex: 1 }}>Home  /  Notifications</T>
+        <View style={{ flex: 1 }} />
       </View>
       <T size={28} weight="bold" style={{ marginTop: 22 }}>Notifications</T>
 

@@ -5,6 +5,7 @@ import { Share } from "react-native";
 import { BUCKET } from "@shared/audio/config";
 import type { Preferences } from "@shared/types";
 import { signOut } from "./auth";
+import { updateContactSettings } from "./community";
 import { cached } from "./cache";
 import { supabase } from "./supabase";
 
@@ -143,3 +144,23 @@ export async function setReminder(r: Reminder): Promise<boolean> {
 }
 
 export const timeLabel = (h: number, m: number) => `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+
+/** Edit profile: name (profile + sign-in metadata) and phone (+E.164, or empty to remove). */
+export async function saveProfile(patch: { name: string; phone: string }) {
+  await updateName(patch.name);
+  await updateContactSettings({ phone: patch.phone });
+}
+
+/**
+ * Start an email change. Supabase emails a confirmation link (to both addresses when secure
+ * email change is on); the email only changes once it's confirmed.
+ */
+export async function changeEmail(next: string) {
+  const email = next.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("That email doesn't look right.");
+  const u = await user();
+  if (email === (u.email ?? "").toLowerCase()) throw new Error("That's already your email.");
+  const web = process.env.EXPO_PUBLIC_API_URL ?? "";
+  const { error } = await supabase.auth.updateUser({ email }, web ? { emailRedirectTo: `${web}/settings` } : undefined);
+  if (error) throw new Error(/rate limit/i.test(error.message) ? "Too many tries. Wait a few minutes and try again." : error.message);
+}
