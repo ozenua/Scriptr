@@ -3,7 +3,7 @@
 Review this after every commit that lands on `main`. Tick what's done, add the commit,
 and update the score at the top. Anything marked **Blocker** gets the app rejected.
 
-**Score: 14 / 42 done · 3 blockers open** · last reviewed 2027-01-01 (terms and privacy)
+**Score: 15 / 42 done · 2 blockers open** · last reviewed 2027-01-01 (AI consent, uncommitted)
 
 Legend: `[x]` done · `[ ]` to do · `[~]` partly done (see note)
 
@@ -28,7 +28,7 @@ Scriptr has groups, shared notes, friends and encouragements, so Apple treats it
 
 ## 3. Privacy (Guidelines 5.1.1, 5.1.2)
 - [x] Privacy Policy at `/privacy`, linked in Settings › About and at sign-up. Operator and contact set in `src/lib/legal.ts`. Add the URL in App Store Connect when the app record exists.
-- [ ] **Blocker** · AI data disclosure (the privacy policy now names each service; the in-app ask before first use is still missing): notes, recordings and photos are sent to outside AI services (OpenAI-compatible summary providers, Whisper/Groq transcription, handwriting reading). Before the first use, say which data goes where and get the user's OK (Guideline 5.1.2(i)); name them in the privacy policy.
+- [x] AI consent: before the first summary (note or series), transcript or photo reading, the app says what's sent to which service (Google Gemini, Cloudflare) and asks. Kept on the account as `ai_consent`; turn off in Settings › AI features. Declining keeps a recording, with a tap to transcribe later. (The web app doesn't ask yet.)
 - [ ] App Privacy "nutrition label" filled in App Store Connect. Data collected: email, name, phone number (optional), contacts (checked, not stored), coarse location (sermon place), photos, audio, user content, identifiers. Tracking: none.
 - [~] Permission strings say why, in plain words. Contacts has one. **Missing custom text** for microphone (`expo-audio`), location (`expo-location`), photos/camera (`expo-image-picker`); the defaults are vague and get rejected. Add them in `app.json` plugins.
 - [ ] Ask for each permission only when the feature is used (check notifications are not asked at launch)
@@ -72,3 +72,4 @@ Scriptr has groups, shared notes, friends and encouragements, so Apple treats it
 | 2027-01-01 | `6751962` + uncommitted | First audit: 10 / 41, 7 blockers |
 | 2027-01-01 | report and block | 12 / 42, 5 blockers |
 | 2027-01-01 | terms and privacy | 14 / 42, 3 blockers |
+| 2027-01-01 | AI consent (uncommitted) | 15 / 42, 2 blockers |
