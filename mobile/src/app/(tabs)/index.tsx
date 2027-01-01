@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { ArrowRight, Bell, ChevronRight, Layers, Search } from "lucide-react-native";
+import { ArrowRight, Bell, ChevronRight, Layers } from "lucide-react-native";
 import { Fragment } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { BadgeCoin } from "~/components/badge-coin";
@@ -121,19 +121,14 @@ export default function Home() {
           <T size={18} weight="semibold" lines={1}>{greeting()}, {name.split(" ")[0]}</T>
           <T size={13} tone={color.secondary}>{longDate(today)}</T>
         </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: color.surface, borderRadius: 22, paddingHorizontal: 4, height: 44 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={data?.unread ? `Notifications, ${data.unread} new` : "Notifications"} onPress={() => router.push("/notifications")} hitSlop={4} style={({ pressed }) => ({ padding: 10, opacity: pressed ? 0.5 : 1 })}>
-            <Bell size={19} color={color.ink} />
-            {data?.unread ? (
-              <View pointerEvents="none" style={{ position: "absolute", top: 2, right: 1, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: color.accent, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: color.surface }}>
-                <T size={10} weight="semibold" tone="#fff">{data.unread > 9 ? "9+" : data.unread}</T>
-              </View>
-            ) : null}
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={() => router.push("/search")} hitSlop={4} style={({ pressed }) => ({ padding: 10, opacity: pressed ? 0.5 : 1 })}>
-            <Search size={19} color={color.ink} />
-          </Pressable>
-        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={data?.unread ? `Notifications, ${data.unread} new` : "Notifications"} onPress={() => router.push("/notifications")} hitSlop={4} style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, backgroundColor: color.surface, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.5 : 1 })}>
+          <Bell size={23} color={color.ink} />
+          {data?.unread ? (
+            <View pointerEvents="none" style={{ position: "absolute", top: 6, right: 5, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: color.accent, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: color.surface }}>
+              <T size={10} weight="semibold" tone="#fff">{data.unread > 9 ? "9+" : data.unread}</T>
+            </View>
+          ) : null}
+        </Pressable>
       </View>
 
       {error ? <View style={{ marginTop: 24 }}><Empty title="Couldn't load your notes" body={error} /></View> : null}
