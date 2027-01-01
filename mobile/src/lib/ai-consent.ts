@@ -5,7 +5,7 @@ import { supabase } from "./supabase";
 /**
  * Permission to send content to outside AI services (App Store Guideline 5.1.2(i)).
  * Asked once, before the first summary, transcript or photo reading; kept on the account and on the phone;
- * withdrawn in Settings › AI features. Bump VERSION if the services or what's sent changes.
+ * Bump VERSION if the services or what's sent changes.
  */
 const VERSION = "2027-01-01";
 const LOCAL = "scriptr:ai-consent";
@@ -41,7 +41,7 @@ export async function askAiConsent(feature: AiFeature): Promise<boolean> {
     const ask = () =>
       Alert.alert(
         "Use AI for this?",
-        `${WHAT[feature]}\n\nSummaries, transcripts and photo reading all work this way. Google's free AI service may use what's sent to improve its products, and people at Google may read it, so skip these for anything very private. Cloudflare doesn't use it for training.\n\nYou can turn this off in Settings › AI features.`,
+        `${WHAT[feature]}\n\nSummaries, transcripts and photo reading all work this way. Google's free AI service may use what's sent to improve its products, and people at Google may read it, so skip these for anything very private. Cloudflare doesn't use it for training.`,
         [
           { text: "Not now", style: "cancel", onPress: () => resolve(false) },
           { text: "Privacy Policy", onPress: () => { openPrivacy(); setTimeout(ask, 600); } },

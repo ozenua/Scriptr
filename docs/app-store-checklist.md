@@ -20,7 +20,7 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partly done (see note)
 ## 2. User content and community (Guideline 1.2)
 Scriptr has groups, shared notes, friends and encouragements, so Apple treats it as user-generated content.
 - [x] Report a shared note, group or person, with a reason (shared note ⋯, group menu, member list, friend row). Stored in `reports`. Needs migration `20270102000001` applied.
-- [x] Block a person (member list, friend row, shared note ⋯): hides their shared notes and encouragements both ways, ends the friendship, refuses new requests. Unblock in Settings › Blocked people. Same migration.
+- [x] Block a person (member list, friend row, shared note ⋯): hides their shared notes and encouragements both ways, ends the friendship, refuses new requests. Same migration. (No unblock screen in the app since 2027-01-01; `unblock_user` still exists.)
 - [x] Terms of Use at `/terms` (no tolerance for abuse, report/block, Apple EULA terms). Agreed with a checkbox at sign-up (web and app); existing accounts agree once in the app. Stored as `terms_version` in the account.
 - [ ] A way to act on reports within 24 hours: today reports only land in the `reports` table (read them in the Supabase dashboard). Add an email alert or admin view, and a way to remove content / the user.
 - [ ] Report and block on the web app too (not required by Apple, but keeps both apps the same)
@@ -28,7 +28,7 @@ Scriptr has groups, shared notes, friends and encouragements, so Apple treats it
 
 ## 3. Privacy (Guidelines 5.1.1, 5.1.2)
 - [x] Privacy Policy at `/privacy`, linked in Settings › About and at sign-up. Operator and contact set in `src/lib/legal.ts`. Add the URL in App Store Connect when the app record exists.
-- [x] AI consent: before the first summary (note or series), transcript or photo reading, the app says what's sent to which service (Google Gemini, Cloudflare) and asks. Kept on the account as `ai_consent`; turn off in Settings › AI features. Declining keeps a recording, with a tap to transcribe later. (The web app doesn't ask yet.)
+- [x] AI consent: before the first summary (note or series), transcript or photo reading, the app says what's sent to which service (Google Gemini, Cloudflare) and asks. Kept on the account as `ai_consent` (no switch to turn it off in the app since 2027-01-01). Declining keeps a recording, with a tap to transcribe later. (The web app doesn't ask yet.)
 - [ ] App Privacy "nutrition label" filled in App Store Connect. Data collected: email, name, phone number (optional), contacts (checked, not stored), coarse location (sermon place), photos, audio, user content, identifiers. Tracking: none.
 - [x] Permission strings say why, in plain words, in `app.json`: microphone (record a sermon), camera and photos (profile picture, handwritten notes), location when in use (“Use my current location”), contacts. The unused “always” location, motion and precise-location prompts are removed; Android no longer asks to write contacts. Takes effect in the next build, not in Expo Go.
 - [x] Each permission is asked only when its feature is used; notifications only when Reminders are turned on
@@ -63,7 +63,7 @@ Scriptr has groups, shared notes, friends and encouragements, so Apple treats it
 - [ ] Support URL (a page or email that works) and marketing URL (optional)
 - [ ] Copyright line and contact details for review
 - [ ] Review notes (paste into App Review Information › Notes):
-  > Sign in with the demo account above. It has sample sermon and study notes, a series ("Walking by Faith") and a friend, Sam Friend. Community › Tuesday Bible Study shows a note Sam shared: open it, then ⋯ to Report or Block. Friends can also be reported or blocked from their row in Community, and Settings › Blocked people undoes a block. Summaries, transcripts and reading handwriting from a photo use outside AI services and ask before first use; they need a network connection. Record a sermon from + › Record a sermon. Terms and Privacy: Settings › About.
+  > Sign in with the demo account above. It has sample sermon and study notes, a series ("Walking by Faith") and a friend, Sam Friend. Community › Tuesday Bible Study shows a note Sam shared: open it, then ⋯ to Report or Block. Friends can also be reported or blocked from their row in Community. Summaries, transcripts and reading handwriting from a photo use outside AI services and ask before first use; they need a network connection. Record a sermon from + › Record a sermon. Terms and Privacy: Settings › About.
 
 ---
 

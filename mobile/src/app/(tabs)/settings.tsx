@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
 import {
-  Bell, BookOpen, Check, ChevronRight, Download, Eye, Info, KeyRound, Lock, LogOut, Share2, Sparkles, Trash2, Type, UserX,
+  Bell, BookOpen, Check, ChevronRight, Download, Eye, Info, KeyRound, Lock, LogOut, Share2, Trash2, Type,
 } from "lucide-react-native";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Alert, Pressable, ScrollView, Share, Switch, View } from "react-native";
@@ -12,10 +12,9 @@ import { Sheet, SheetRow } from "~/components/sheet";
 import { Card, T } from "~/components/ui";
 import { displayName, initials, signOut, useAuth } from "~/lib/auth";
 import { BUNDLED_BIBLES } from "~/lib/bible-bundle";
-import { myBlocks, unblockUser, updateContactSettings, type Blocked } from "~/lib/community";
+import { updateContactSettings } from "~/lib/community";
 import { simulateOffline, simulatingOffline } from "~/lib/net";
 import { usePending } from "~/lib/offline-notes";
-import { hasAiConsent, setAiConsent } from "~/lib/ai-consent";
 import {
   changePassword, DEFAULT_TRANSLATION, deleteAccount, exportData, getReminder, loadSettings, setReminder, timeLabel, updateName, updatePreferences,
   type Preferences, type Reminder, type SettingsData,
@@ -24,7 +23,7 @@ import {
 import { useLoad } from "~/lib/use-load";
 import { color } from "~/theme";
 
-type Open = null | "translation" | "display" | "reminders" | "privacy" | "blocked" | "about";
+type Open = null | "translation" | "display" | "reminders" | "privacy" | "about";
 
 function Group({ children }: { children: ReactNode[] }) {
   const items = children.filter(Boolean);
@@ -117,8 +116,6 @@ export default function Settings() {
         <Group>
           {[
             <Row key="p" icon={ic(Eye)} label="What others can see" onPress={() => setOpen("privacy")} />,
-            <Row key="b" icon={ic(UserX)} label="Blocked people" onPress={() => setOpen("blocked")} />,
-            <AiRow key="ai" />,
             <Row key="s" icon={ic(Share2)} label="Shared notes" value={data ? String(data.sharedCount) : ""} onPress={() => router.push("/community")} />,
             <Row key="e" icon={ic(Download)} label="Export my notes" onPress={runExport} />,
             <Row key="x" icon={ic(Trash2)} label="Trash" onPress={() => router.push("/trash")} />,
@@ -157,7 +154,6 @@ export default function Settings() {
       </Sheet>
       <RemindersSheet visible={open === "reminders"} onClose={close} value={reminder} onChange={setReminderState} />
       <PrivacySheet visible={open === "privacy"} onClose={close} data={data} onSaved={refresh} />
-      <BlockedSheet visible={open === "blocked"} onClose={close} />
       <Sheet visible={open === "about"} onClose={close} gap={14}>
         <SheetHead title="About Scriptr" onClose={close} />
         <T size={14} tone={color.secondary} style={{ lineHeight: 21 }}>
@@ -182,9 +178,6 @@ function PickRow({ label, sub, on, onPress }: { label: string; sub?: string; on:
     </Pressable>
   );
 }
-
-
-
 
 function TranslationSheet({ visible, onClose, value, onPick }: { visible: boolean; onClose: () => void; value: string; onPick: (id: string) => void }) {
   return (
@@ -267,42 +260,3 @@ function PrivacySheet({ visible, onClose, data, onSaved }: { visible: boolean; o
   );
 }
 
-function BlockedSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const [list, setList] = useState<Blocked[] | null>(null);
-  useEffect(() => { if (visible) { setList(null); myBlocks().then(setList); } }, [visible]);
-  const unblock = (b: Blocked) => Alert.alert(`Unblock ${b.full_name}?`, "They can send you friend requests again and you'll see notes they share in your groups.", [
-    { text: "Cancel", style: "cancel" },
-    { text: "Unblock", onPress: async () => { try { await unblockUser(b.id); setList((l) => (l ?? []).filter((x) => x.id !== b.id)); } catch (e) { Alert.alert("Couldn't unblock", e instanceof Error ? e.message : ""); } } },
-  ]);
-  return (
-    <Sheet visible={visible} onClose={onClose} gap={14}>
-      <SheetHead title="Blocked people" onClose={onClose} />
-      {list === null ? <T size={14} tone={color.grey}>Loading…</T> : list.length === 0 ? (
-        <T size={14} tone={color.secondary} style={{ lineHeight: 21 }}>No one. To block someone, tap their name in Friends or a group's member list.</T>
-      ) : list.map((b) => (
-        <View key={b.id} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <T size={15} weight="medium" style={{ flex: 1 }} lines={1}>{b.full_name}</T>
-          <Pressable accessibilityRole="button" onPress={() => unblock(b)} hitSlop={8}><T size={14} weight="semibold" tone={color.accent}>Unblock</T></Pressable>
-        </View>
-      ))}
-    </Sheet>
-  );
-}
-
-/** Settings › AI features: on once they've allowed it; turning it off means each AI feature asks again. */
-function AiRow() {
-  const [on, setOn] = useState<boolean | null>(null);
-  useFocusEffect(useCallback(() => { hasAiConsent().then(setOn); }, []));
-  const toggle = (next: boolean) => {
-    if (next) { setOn(true); setAiConsent(true); return; }
-    Alert.alert("Turn off AI features?", "Summaries, transcripts and reading photos will ask again before sending anything. Nothing already made is removed.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Turn off", style: "destructive", onPress: () => { setOn(false); setAiConsent(false); } },
-    ]);
-  };
-  return (
-    <Row icon={<Sparkles size={21} color={color.icon} />} label="AI features" chevron={false}
-      onPress={() => Alert.alert("AI features", "Summaries and reading photos use Google's Gemini AI; transcripts and backup summaries use Cloudflare's AI. Only what you choose to summarise, transcribe or read is sent. Details are in the Privacy Policy (Settings › About).")}
-      right={<Switch value={!!on} onValueChange={toggle} disabled={on === null} />} />
-  );
-}
