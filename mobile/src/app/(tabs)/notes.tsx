@@ -3,7 +3,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Check, ChevronDown, ChevronRight, ExternalLink, Layers, Plus, Search, Trash2 } from "lucide-react-native";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Alert, Animated, Dimensions, LayoutAnimation, Modal, Pressable, View } from "react-native";
-import { plural } from "@shared/format";
 import { EmptyState } from "~/components/empty-state";
 import { NoteRow } from "~/components/note-card";
 import { Screen } from "~/components/screen";
@@ -39,7 +38,7 @@ function Trigger({ label, open, onPress, innerRef }: { label: string; open: bool
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
       onPress={onPress}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: open ? color.inverse : color.surface, borderRadius: 999, paddingHorizontal: 12, height: 32, opacity: pressed ? 0.75 : 1 })}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: open ? color.inverse : color.surface, borderRadius: 999, paddingHorizontal: 16, height: 44, opacity: pressed ? 0.75 : 1 })}
     >
       <T size={14} weight="medium" tone={open ? color.onInverse : color.ink}>{label}</T>
       <ChevronDown size={14} color={open ? color.onInverse : color.secondary} style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }} />
@@ -109,7 +108,9 @@ export default function Notes() {
     ]);
 
   const label = SORTS.find((s) => s.key === order)?.label ?? "Newest first";
-  const noun = tab === "study" || show === "study" ? ["study", "studies"] : show === "sermon" ? ["sermon", "sermons"] : ["note", "notes"];
+  const filterLabel = tab === "series"
+    ? (seriesOrder === "recent" ? "Recent" : "Title A–Z")
+    : show !== "all" && tab === "notes" ? `${label} · ${show === "sermon" ? "Sermons" : "Studies"}` : label;
 
   return (
     <Screen
@@ -138,7 +139,10 @@ export default function Notes() {
     >
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 12, marginBottom: 20 }}>
         <T size={28} weight="bold">My notes</T>
-        <CircleButton label="Search" onPress={() => router.push("/search")}><Search size={20} color={color.ink} /></CircleButton>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          {data ? <Trigger label={filterLabel} open={!!menu} onPress={() => (menu ? setMenu(null) : openMenu())} innerRef={trigger} /> : null}
+          <CircleButton label="Search" onPress={() => router.push("/search")}><Search size={20} color={color.ink} /></CircleButton>
+        </View>
       </View>
       <Segmented
         value={tab}
@@ -155,10 +159,7 @@ export default function Notes() {
 
       {notes ? (
         <>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 18 }}>
-            <T size={14} tone={color.secondary}>{plural(notes.length, noun[0], noun[1])}</T>
-            <Trigger label={show !== "all" && tab === "notes" ? `${label} · ${show === "sermon" ? "Sermons" : "Studies"}` : label} open={!!menu} onPress={() => (menu ? setMenu(null) : openMenu())} innerRef={trigger} />
-          </View>
+          <View style={{ height: 6 }} />
           {!notes.length ? (
             <EmptyState
               title={tab === "study" || show === "study" ? "No studies yet" : show === "sermon" ? "No sermons yet" : "Nothing written yet"}
@@ -189,10 +190,7 @@ export default function Notes() {
       {series ? (
         series.length ? (
           <>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 18, marginBottom: 14 }}>
-              <T size={14} tone={color.secondary}>{plural(series.length, "series", "series")}</T>
-              <Trigger label={seriesOrder === "recent" ? "Recent" : "Title A–Z"} open={!!menu} onPress={() => (menu ? setMenu(null) : openMenu())} innerRef={trigger} />
-            </View>
+            <View style={{ height: 20 }} />
             <Card>
               {series.map((s, i) => (
                 <Fragment key={s.id}>
