@@ -37,3 +37,14 @@ export async function setNewPassword(next: string, confirm: string) {
   const { error } = await supabase.auth.updateUser({ password: next });
   if (error) throw new Error(/different from the old/i.test(error.message) ? "Choose a password you haven't used here before." : error.message);
 }
+
+/** Reset codes this phone has already tried, so a replayed link doesn't show the reset screen again. */
+const HANDLED = "scriptr:reset-codes-handled";
+export async function wasHandled(code: string) {
+  const list: string[] = JSON.parse((await AsyncStorage.getItem(HANDLED).catch(() => null)) ?? "[]");
+  return list.includes(code);
+}
+export async function markHandled(code: string) {
+  const list: string[] = JSON.parse((await AsyncStorage.getItem(HANDLED).catch(() => null)) ?? "[]");
+  await AsyncStorage.setItem(HANDLED, JSON.stringify([...list.filter((c) => c !== code), code].slice(-10))).catch(() => {});
+}

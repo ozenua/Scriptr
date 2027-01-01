@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { AuthScreen, Field, FooterLink, FormError } from "~/components/auth-form";
 import { PrimaryButton } from "~/components/ui";
-import { openResetLink, setNewPassword } from "~/lib/password-reset";
+import { useAuth } from "~/lib/auth";
+import { markHandled, openResetLink, setNewPassword, wasHandled } from "~/lib/password-reset";
 import { color } from "~/theme";
 
 /** Opened by the reset email (scriptr://reset?code=…). */
@@ -22,19 +23,40 @@ export default function Reset() {
   const [again, setAgain] = useState("");
   const [busy, setBusy] = useState(false);
   const used = useRef<string | null>(null);
+  const { session, loading } = useAuth();
+
+  // Leave for the normal start: home if signed in, else Log in.
+  const leave = () => router.replace(session ? "/" : "/sign-in");
 
   // Opening the app from the link, the code can arrive just after the first render: wait a moment before giving up.
+  // Expo Go (and a reopened app) can replay the last link it was opened with, so a code already handled, or no code
+  // while signed in, goes on to the app instead of showing an error for an old email.
   useEffect(() => {
+    if (loading) return;
     if (!code) {
-      const t = setTimeout(() => { setError(error_description ? "This link has expired. Ask for a new one." : "This link isn't complete. Ask for a new one."); setStage("bad"); }, error_description ? 0 : 1500);
+      const t = setTimeout(() => {
+        if (session && !error_description) return leave();
+        setError(error_description ? "This link has expired. Ask for a new one." : "This link isn't complete. Ask for a new one.");
+        setStage("bad");
+      }, error_description ? 0 : 1500);
       return () => clearTimeout(t);
     }
     if (used.current === code) return;
     used.current = code;
-    openResetLink(code)
-      .then(() => setStage("choose"))
-      .catch((e) => { setError(e instanceof Error ? e.message : "This link has expired."); setStage("bad"); });
-  }, [code, error_description]);
+    (async () => {
+      if (await wasHandled(code)) return leave();
+      await markHandled(code);
+      openResetLink(code)
+        .then(() => setStage("choose"))
+        .catch((e) => {
+          // Signed in already: an old link isn't worth an error screen.
+          if (session) return leave();
+          setError(e instanceof Error ? e.message : "This link has expired.");
+          setStage("bad");
+        });
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, error_description, loading]);
 
   async function save() {
     setBusy(true);
