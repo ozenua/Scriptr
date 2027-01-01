@@ -320,7 +320,8 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) return Alert.alert("Microphone is off", "Allow microphone access for Scriptr in Settings to record the sermon.");
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      // Keep recording when the screen locks or you switch apps: sermons run long. Other audio pauses meanwhile.
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, allowsBackgroundRecording: true, shouldPlayInBackground: true, interruptionMode: "doNotMix" });
       await recorder.prepareToRecordAsync();
       started.current = new Date().toISOString();
       setLevels([]);
@@ -334,7 +335,12 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
     if (!saved) setCard({ ms, uri, status: "uploading" });
     let id = saved;
     try {
-      id ??= await uploadRecording(note.id, uri, ms, started.current);
+      // After the phone has been locked, iOS often drops the first request ("network connection was lost"): retry once.
+      id ??= await uploadRecording(note.id, uri, ms, started.current).catch(async (e) => {
+        if (!/network|fetch failed|timed out/i.test(e instanceof Error ? e.message : "")) throw e;
+        await new Promise((r) => setTimeout(r, 1500));
+        return uploadRecording(note.id, uri, ms, started.current);
+      });
       // Transcripts use an outside AI service: ask first. Said no: the recording stays, tap the card to transcribe later.
       if (!(await askAiConsent("transcript"))) return setCard({ ms, uri, id, status: "saved" });
       setCard({ ms, uri, id, status: "transcribing" });
@@ -358,7 +364,7 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
   const stopRecording = async () => {
     const ms = rec.durationMillis;
     await recorder.stop();
-    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
+    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, allowsBackgroundRecording: false, shouldPlayInBackground: false }).catch(() => undefined);
     if (recorder.uri) finish(recorder.uri, ms);
   };
 
