@@ -3,7 +3,7 @@ import {
   RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState,
 } from "expo-audio";
 import { router, useLocalSearchParams } from "expo-router";
-import { BookOpen, Check, ChevronDown, EllipsisVertical, MapPin, Mic, Plus, Tag, User } from "lucide-react-native";
+import { BookOpen, Bookmark, Check, ChevronDown, EllipsisVertical, MapPin, Mic, Plus, Tag, User } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActionSheetIOS, Alert, Keyboard, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,7 +22,7 @@ import { ApiError } from "~/lib/api";
 import { docText, EMPTY_DOC, paragraphs, sameDoc, unsupportedTypes } from "~/lib/doc";
 import { cmd, run } from "~/lib/editor-commands";
 import { recentScriptures } from "~/lib/home";
-import { getNote, longDate, passageLabel, seriesList, type FullNote, type SavePatch, type SeriesCard } from "~/lib/notes";
+import { getNote, isSaved, longDate, passageLabel, seriesList, setSaved, type FullNote, type SavePatch, type SeriesCard } from "~/lib/notes";
 import { persistNote, trashNoteAnywhere } from "~/lib/offline-notes";
 import { transcribe, uploadRecording } from "~/lib/recording";
 import { createSeries, recentPreachers, setNoteSeries } from "~/lib/sermon";
@@ -227,6 +227,23 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
 
   /* ---------- sheets ---------- */
   const [sheet, setSheet] = useState<"details" | "location" | "photo" | "share" | null>(null);
+
+  /* ---------- saved (bookmark) ---------- */
+  // null while unknown, or when saving isn't available (offline, or a note not synced yet).
+  const [saved, setSavedState] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!/^[0-9a-f-]{36}$/i.test(note.id)) return;
+    let live = true;
+    isSaved(note.id).then((v) => { if (live) setSavedState(v); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [note.id]);
+  const toggleSaved = async () => {
+    if (saved === null) return;
+    const next = !saved;
+    setSavedState(next);
+    try { await setSaved(note.id, next); }
+    catch (e) { setSavedState(!next); Alert.alert(next ? "Couldn't save this note" : "Couldn't remove it", e instanceof Error ? e.message : "Try again."); }
+  };
   const [preview, setPreview] = useState<string | null>(null);
   const more = () => {
     const trash = () =>
@@ -327,6 +344,13 @@ function NoteEditor({ initial, reload, autoRecord = false }: { initial: FullNote
           {!sermon ? (
             <View style={{ backgroundColor: color.studyTint, borderRadius: 999, paddingHorizontal: 12, height: 30, justifyContent: "center" }}>
               <T size={13} weight="medium" tone={color.study}>Study</T>
+            </View>
+          ) : null}
+          {saved !== null ? (
+            <View style={{ width: 40, height: 40 }}>
+              <CircleButton label={saved ? "Remove from saved" : "Save note"} tone="field" onPress={toggleSaved}>
+                <Bookmark size={19} color={color.ink} fill={saved ? color.ink : "none"} />
+              </CircleButton>
             </View>
           ) : null}
           <View style={{ width: 40, height: 40 }}>

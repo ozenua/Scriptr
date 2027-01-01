@@ -4,12 +4,13 @@ import { BookOpen, ChevronLeft, ChevronRight, Settings, Share as ShareIcon, Shar
 import { useState } from "react";
 import { Pressable, Share, View } from "react-native";
 import { Avatar } from "~/components/avatar";
+import { NoteRow } from "~/components/note-card";
 import { BadgeCoin } from "~/components/badge-coin";
 import { Screen } from "~/components/screen";
 import { Card, CircleButton, Empty, Loading, T } from "~/components/ui";
 import { displayName, useAuth } from "~/lib/auth";
 import { inviteLink } from "~/lib/community";
-import { noteCards } from "~/lib/notes";
+import { noteCards, savedNotes } from "~/lib/notes";
 import { loadProgress } from "~/lib/progress";
 import { loadProfileExtras, loadSettings, mySharedNotes, yearDays } from "~/lib/settings";
 import { useLoad } from "~/lib/use-load";
@@ -18,10 +19,11 @@ import { color } from "~/theme";
 type Tab = "activity" | "saved" | "shared";
 
 async function load() {
-  const [settings, extras, progress, year, recent, shared] = await Promise.all([
+  const [settings, extras, progress, year, recent, shared, saved] = await Promise.all([
     loadSettings(), loadProfileExtras(), loadProgress(), yearDays(), noteCards({ limit: 5, order: "updated" }), mySharedNotes(),
+    savedNotes().then((notes) => ({ notes, error: null as string | null })).catch((e: unknown) => ({ notes: [], error: e instanceof Error ? e.message : "Couldn't load saved notes." })),
   ]);
-  return { settings, extras, progress, year, recent, shared };
+  return { settings, extras, progress, year, recent, shared, saved };
 }
 
 /** Short age for activity rows: "now", "3h", "2d", "5w". */
@@ -139,7 +141,13 @@ export default function Profile() {
         ) : null}
 
         {data && tab === "saved" ? (
-          <Empty title="Nothing saved yet" body="Saving notes from your groups is on the way. For now, the notes you write are all in My notes." />
+          data.saved.notes.length ? (
+            <View style={{ gap: 12 }}>
+              {data.saved.notes.map((n) => <Card key={n.id}><NoteRow note={n} /></Card>)}
+            </View>
+          ) : (
+            <Empty title="Nothing saved yet" body={data.saved.error ?? "Tap the bookmark at the top of a note to save it here, so it's easy to find again."} />
+          )
         ) : null}
 
         {data && tab === "shared" ? (

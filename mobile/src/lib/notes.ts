@@ -67,6 +67,35 @@ async function fetchCards(opts: { type?: NoteType; limit?: number; seriesId?: st
   return cards;
 }
 
+/* ---------- saved notes (migration 20270101000004) ---------- */
+
+/** Whether a note is in your saved list. */
+export async function isSaved(noteId: string) {
+  const { data, error } = await supabase.from("saved_notes").select("note_id").eq("note_id", noteId).maybeSingle();
+  if (error) throw new Error(savedError(error.message));
+  return !!data;
+}
+
+/** Add a note to, or take it off, your saved list. */
+export async function setSaved(noteId: string, on: boolean) {
+  const { error } = on
+    ? await supabase.from("saved_notes").upsert({ note_id: noteId }, { onConflict: "user_id,note_id", ignoreDuplicates: true })
+    : await supabase.from("saved_notes").delete().eq("note_id", noteId);
+  if (error) throw new Error(savedError(error.message));
+}
+
+/** Your saved notes, newest saved first (notes in the trash are left out). */
+export function savedNotes(): Promise<NoteCard[]> {
+  return cached("saved-notes", async () => {
+    const { data, error } = await supabase.from("saved_notes").select(`saved_at, notes:note_id(${CARD}, deleted_at)`).order("saved_at", { ascending: false }).limit(200);
+    if (error) throw new Error(savedError(error.message));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return (data ?? []).map((r: any) => (Array.isArray(r.notes) ? r.notes[0] : r.notes)).filter((n) => n && !n.deleted_at).map(toCard);
+  });
+}
+
+const savedError = (m: string) => (/saved_notes/.test(m) && /does not exist|schema cache|permission denied/.test(m) ? "Saved notes aren't available yet. Try again later." : m);
+
 export interface SeriesCard {
   id: string;
   title: string;
