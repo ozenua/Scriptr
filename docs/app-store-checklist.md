@@ -3,7 +3,7 @@
 Review this after every commit that lands on `main`. Tick what's done, add the commit,
 and update the score at the top. Anything marked **Blocker** gets the app rejected.
 
-**Score: 10 / 41 done · 7 blockers open** · last reviewed 2027-01-01 (audit of `6751962` + uncommitted work)
+**Score: 12 / 42 done · 5 blockers open** · last reviewed 2027-01-01 (report and block, uncommitted)
 
 Legend: `[x]` done · `[ ]` to do · `[~]` partly done (see note)
 
@@ -19,10 +19,11 @@ Legend: `[x]` done · `[ ]` to do · `[~]` partly done (see note)
 
 ## 2. User content and community (Guideline 1.2)
 Scriptr has groups, shared notes, friends and encouragements, so Apple treats it as user-generated content.
-- [ ] **Blocker** · Report a shared note, group or person (sends to you, with a reason)
-- [ ] **Blocker** · Block a person: their notes, encouragements and invites disappear for the blocker
+- [x] Report a shared note, group or person, with a reason (shared note ⋯, group menu, member list, friend row). Stored in `reports`. Needs migration `20270102000001` applied.
+- [x] Block a person (member list, friend row, shared note ⋯): hides their shared notes and encouragements both ways, ends the friendship, refuses new requests. Unblock in Settings › Blocked people. Same migration.
 - [ ] **Blocker** · Terms of use (EULA) that says there's no tolerance for objectionable content or abuse; shown and agreed at sign-up
-- [ ] A way to act on reports within 24 hours (an admin view or email alert, and removing content / the user)
+- [ ] A way to act on reports within 24 hours: today reports only land in the `reports` table (read them in the Supabase dashboard). Add an email alert or admin view, and a way to remove content / the user.
+- [ ] Report and block on the web app too (not required by Apple, but keeps both apps the same)
 - [x] Encouragements are preset phrases only (no free text), which lowers the risk
 
 ## 3. Privacy (Guidelines 5.1.1, 5.1.2)
@@ -69,3 +70,4 @@ Scriptr has groups, shared notes, friends and encouragements, so Apple treats it
 | Date | Commit | Change to the score |
 |---|---|---|
 | 2027-01-01 | `6751962` + uncommitted | First audit: 10 / 41, 7 blockers |
+| 2027-01-01 | report and block (uncommitted) | 12 / 42, 5 blockers |
